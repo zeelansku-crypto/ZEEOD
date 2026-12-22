@@ -68,7 +68,7 @@ INSERT INTO od_fee_structure (slno, mode_id, mode_of_study, course_group, passed
 INSERT INTO od_fee_structure (slno, mode_id, mode_of_study, course_group, passed_year, od_fee, is_active, source_tag) SELECT 44, id, 'Distance', 'MPHIL', 2025, 5400.00, 1, 'EXCEL_IMPORT' FROM modes_of_study WHERE mode_name = 'Distance' ON DUPLICATE KEY UPDATE slno = VALUES(slno);
 
 -- 4. Single Authorized University Administrator
--- Login: sku_admin | Email: odadmin@skuniversity.ac.in | Password: SkuAdmin@2026!#
-INSERT INTO admin_users (username, email, full_name, password_hash, role, is_active) VALUES ('sku_admin', 'odadmin@skuniversity.ac.in', 'Controller of Examinations, SKU', '$2a$12$ywEC9JTARqiX5vKdzQ9lAO9Smn6XRItzMRlPC6250Hkni8S7Pkog6', 'UNIVERSITY_ADMIN', 1) ON DUPLICATE KEY UPDATE is_active = 1;
+-- Login: sku_admin | Email: odadmin@skuniversity.ac.in | Password: SkuAdmin@2026
+INSERT INTO admin_users (username, email, full_name, password_hash, role, is_active) VALUES ('sku_admin', 'odadmin@skuniversity.ac.in', 'Controller of Examinations, SKU', '$2a$12$GenaocXYYftMPZuXxyLqkOjSA7rUHr9qsOXnKqtOmd98C84Pwinra', 'UNIVERSITY_ADMIN', 1) ON DUPLICATE KEY UPDATE email = VALUES(email), password_hash = VALUES(password_hash), is_active = 1;
 
 INSERT IGNORE INTO schema_migrations (migration_name) VALUES ('001_initial_schema.sql');

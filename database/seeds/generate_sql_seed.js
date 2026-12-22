@@ -10,7 +10,7 @@ const { parseWorkbook } = require('./import_excel');
 async function generate() {
   const wbPath = path.resolve(process.cwd(), 'sku_convocation_fee_structure.xlsx');
   const p = await parseWorkbook(wbPath);
-  const adminHash = await bcrypt.hash(process.env.ADMIN_INITIAL_PASSWORD || 'SkuAdmin@2026!#', 12);
+  const adminHash = await bcrypt.hash(process.env.ADMIN_INITIAL_PASSWORD || 'SkuAdmin@2026', 12);
 
   const lines = [
     '-- ============================================================================',
