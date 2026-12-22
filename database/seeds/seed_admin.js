@@ -10,15 +10,22 @@ async function seedAdmin() {
   const username = (process.env.ADMIN_USERNAME || 'sku_admin').trim();
   const email = (process.env.ADMIN_EMAIL || 'odadmin@skuniversity.ac.in').trim().toLowerCase();
   const fullName = (process.env.ADMIN_FULL_NAME || 'Controller of Examinations, SKU').trim();
-  const password = process.env.ADMIN_INITIAL_PASSWORD || 'ChangeMe@SKU2026!';
+  const password = (process.env.ADMIN_INITIAL_PASSWORD || 'SkuAdmin@2026').trim();
+
+  const passwordHash = await bcrypt.hash(password, 12);
 
   const [existing] = await pool.query('SELECT id, username, email FROM admin_users LIMIT 1');
   if (existing.length > 0) {
-    console.log(`[Seed Admin] Authorized University Administrator already exists: ${existing[0].username} (${existing[0].email})`);
+    await pool.query(
+      `UPDATE admin_users
+       SET username = ?, email = ?, full_name = ?, password_hash = ?, is_active = 1
+       WHERE id = ?`,
+      [username, email, fullName, passwordHash, existing[0].id]
+    );
+    console.log(`[Seed Admin] Synced Authorized University Administrator credentials: ${username} (${email})`);
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
   await pool.query(
     `INSERT INTO admin_users (username, email, full_name, password_hash, role, is_active)
      VALUES (?, ?, ?, ?, 'UNIVERSITY_ADMIN', 1)`,
@@ -26,7 +33,6 @@ async function seedAdmin() {
   );
 
   console.log(`[Seed Admin] Created University Administrator: ${username} (${email})`);
-  console.log('[Seed Admin] IMPORTANT: Change ADMIN_INITIAL_PASSWORD immediately in production.');
 }
 
 if (require.main === module) {

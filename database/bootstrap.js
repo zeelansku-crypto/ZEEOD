@@ -38,11 +38,8 @@ async function bootstrapDatabase() {
       await importExcelToDatabase({ dryRun: false });
     }
 
-    // 3. Seed initial University Admin if none exists
-    const [[adminCount]] = await pool.query('SELECT COUNT(*) AS cnt FROM admin_users');
-    if (Number(adminCount.cnt) === 0) {
-      await seedAdmin();
-    }
+    // 3. Seed or sync the single authorized University Admin with Environment Variables
+    await seedAdmin();
 
     state.ready = true;
     state.completedAt = new Date().toISOString();
