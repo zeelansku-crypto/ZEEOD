@@ -217,9 +217,13 @@ main {
 /* Admin Dashboard Charts */
 .chart-container {
   position: relative;
-  height: 105px;
-  width: 50%;
-  margin: 0 auto;
+  height: 160px;
+  max-height: 160px;
+  width: 100%;
+}
+
+.chart-container canvas {
+  max-height: 160px !important;
 }
 
 /* Footer */
