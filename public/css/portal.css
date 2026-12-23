@@ -214,6 +214,14 @@ main {
   color: #ffffff;
 }
 
+/* Admin Dashboard Charts */
+.chart-container {
+  position: relative;
+  height: 105px;
+  width: 50%;
+  margin: 0 auto;
+}
+
 /* Footer */
 .sku-footer {
   background-color: var(--sku-navy-dark);
