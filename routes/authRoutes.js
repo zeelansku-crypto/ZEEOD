@@ -299,12 +299,22 @@ router.post('/forgot-password', authLimiter, async (req, res, next) => {
         [otpHash, rows[0].id]
       );
 
-      const mailRes = await sendEmail({
-        to: rows[0].email,
-        subject: 'SKU OD Portal — Password Reset OTP',
-        text: `Dear ${rows[0].full_name},\n\nYour password reset OTP is: ${otp}\nThis OTP is valid for 15 minutes.\n\nIf you did not request this, please ignore this email.`
-      });
-      emailDelivered = Boolean(mailRes && mailRes.sent);
+      try {
+        const mailRes = await sendEmail({
+          to: rows[0].email,
+          subject: 'SKU OD Portal — Password Reset OTP',
+          text: `Dear ${rows[0].full_name},\n\nYour password reset OTP is: ${otp}\nThis OTP is valid for 15 minutes.\n\nIf you did not request this, please ignore this email.`
+        });
+        emailDelivered = Boolean(mailRes && mailRes.sent);
+      } catch (mailErr) {
+        console.error('[Forgot Password SMTP Error]:', mailErr.code || '', mailErr.message);
+        return res.status(503).json({
+          success: false,
+          smtpError: true,
+          message:
+            'Unable to send Email OTP right now due to an email server (SMTP) authentication error. Please use the "Mobile & DOB Verify" tab to reset your password immediately.'
+        });
+      }
     }
 
     const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);

@@ -9,16 +9,32 @@ let transporter = null;
 
 function getTransporter() {
   if (transporter) return transporter;
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+  const host = String(process.env.SMTP_HOST || '').trim();
+  const user = String(process.env.SMTP_USER || '').trim();
+  let pass = String(process.env.SMTP_PASS || '').trim();
+
+  if (!host || !user || !pass) {
     return null;
   }
+
+  // Strip spaces if a 16-char Gmail App Password was pasted with spaces (e.g. "abcd efgh ijkl mnop")
+  if (/gmail\.com$/i.test(host) && /^[a-z0-9]{4}(\s+[a-z0-9]{4}){3}$/i.test(pass)) {
+    pass = pass.replace(/\s+/g, '');
+  }
+
+  const port = Number(String(process.env.SMTP_PORT || '465').trim());
+  const secure =
+    process.env.SMTP_SECURE !== undefined && String(process.env.SMTP_SECURE).trim() !== ''
+      ? String(process.env.SMTP_SECURE).trim().toLowerCase() === 'true'
+      : port === 465;
+
   transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 465),
-    secure: String(process.env.SMTP_SECURE || 'true') === 'true',
+    host,
+    port,
+    secure,
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
+      user,
+      pass
     }
   });
   return transporter;
@@ -30,8 +46,10 @@ async function sendEmail({ to, subject, text, html }) {
     console.log(`[Email - SMTP Not Configured] To: ${to} | Subject: ${subject}`);
     return { sent: false, simulated: true };
   }
+  const user = String(process.env.SMTP_USER || '').trim();
+  const from = String(process.env.SMTP_FROM || '').trim() || `"SKU Examination Branch" <${user}>`;
   const info = await tx.sendMail({
-    from: process.env.SMTP_FROM || `"SKU Examination Branch" <${process.env.SMTP_USER}>`,
+    from,
     to,
     subject,
     text,
