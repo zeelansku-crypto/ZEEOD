@@ -55,26 +55,32 @@
         </div>
         <div class="p-4">
           <div class="row g-3">
-            <div class="col-md-3">
+            <div class="col-md-6 col-xl">
               <label for="MODE_OF_STUDY" class="form-label fw-semibold">1. Mode of Study *</label>
               <select class="form-select" id="MODE_OF_STUDY" name="MODE_OF_STUDY" required>
                 <option value="">-- Select Mode --</option>
               </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-6 col-xl">
               <label for="COURSE" class="form-label fw-semibold">2. Course *</label>
               <select class="form-select" id="COURSE" name="COURSE" required disabled>
                 <option value="">-- Select Mode First --</option>
               </select>
             </div>
-            <div class="col-md-3">
-              <label for="MONTH_PASS" class="form-label fw-semibold">3. Month of Passing *</label>
+            <div class="col-md-6 col-xl">
+              <label for="Attendanc_Mode" class="form-label fw-semibold">3. Attendance Mode *</label>
+              <select class="form-select" id="Attendanc_Mode" name="Attendanc_Mode" required disabled>
+                <option value="">-- Select Course First --</option>
+              </select>
+            </div>
+            <div class="col-md-6 col-xl">
+              <label for="MONTH_PASS" class="form-label fw-semibold">4. Month of Passing *</label>
               <select class="form-select" id="MONTH_PASS" name="MONTH_PASS" required>
                 <option value="">-- Select Month --</option>
               </select>
             </div>
-            <div class="col-md-3">
-              <label for="YEAR_PASS" class="form-label fw-semibold">4. Year of Passing *</label>
+            <div class="col-md-6 col-xl">
+              <label for="YEAR_PASS" class="form-label fw-semibold">5. Year of Passing *</label>
               <select class="form-select" id="YEAR_PASS" name="YEAR_PASS" required>
                 <option value="">-- Select Year --</option>
               </select>
@@ -323,6 +329,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/js/api.js"></script>
-  <script src="/js/application-form.js?v=2"></script>
+  <script src="/js/application-form.js?v=3"></script>
 </body>
 </html>

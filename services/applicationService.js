@@ -14,6 +14,14 @@ const { recordStatusHistory } = require('./auditService');
 
 const ALLOWED_GENDERS = new Set(['Male', 'Female', 'Other']);
 const ALLOWED_CATEGORIES = new Set(['OC', 'BC-A', 'BC-B', 'BC-C', 'BC-D', 'BC-E', 'SC', 'ST', 'EWS', 'Other']);
+const ALLOWED_ATTENDANCE_MODES = new Set(['In-Person', 'In-Absentia']);
+const IN_PERSON_ELIGIBLE_COURSES = new Set(['PG', 'MPHIL', 'PHD']);
+
+function isInPersonEligible(modeOfStudy, course) {
+  const mode = String(modeOfStudy || '').trim().toUpperCase();
+  const crs = String(course || '').trim().toUpperCase();
+  return mode === 'REGULAR' && IN_PERSON_ELIGIBLE_COURSES.has(crs);
+}
 
 function cleanStr(val, maxLen = 255) {
   if (val === null || val === undefined) return '';
@@ -52,6 +60,7 @@ function validateApplicationPayload(body, policy, isDraft = false) {
 
   const MODE_OF_STUDY = cleanStr(body.MODE_OF_STUDY, 50);
   const COURSE = cleanStr(body.COURSE, 50).toUpperCase();
+  const RAW_ATTENDANCE_MODE = cleanStr(body.Attendanc_Mode, 30);
   const MONTH_PASS = cleanStr(body.MONTH_PASS, 20);
   const YEAR_PASS = Number(body.YEAR_PASS);
 
@@ -90,6 +99,21 @@ function validateApplicationPayload(body, policy, isDraft = false) {
   // First 4 mandatory fields always validated
   if (!MODE_OF_STUDY) errors.push('Mode of Study is required.');
   if (!COURSE) errors.push('Course is required.');
+
+  // Attendance Mode eligibility enforcement (Regular + PG/MPHIL/PHD => In-Person or In-Absentia; all others => In-Absentia)
+  let Attendanc_Mode = 'In-Absentia';
+  if (isInPersonEligible(MODE_OF_STUDY, COURSE)) {
+    if (ALLOWED_ATTENDANCE_MODES.has(RAW_ATTENDANCE_MODE)) {
+      Attendanc_Mode = RAW_ATTENDANCE_MODE;
+    } else if (RAW_ATTENDANCE_MODE) {
+      errors.push('Invalid Attendance Mode. Please select In-Person or In-Absentia.');
+    } else if (!isDraft) {
+      errors.push('Please select Attendance Mode (In-Person or In-Absentia).');
+    }
+  } else {
+    Attendanc_Mode = 'In-Absentia';
+  }
+
   const matchedMonth = VALID_MONTHS.find((m) => m.toLowerCase() === MONTH_PASS.toLowerCase());
   if (!matchedMonth) errors.push('Month of Passing must be January to December.');
   if (!Number.isInteger(YEAR_PASS) || YEAR_PASS < 1950 || YEAR_PASS > 2100) {
@@ -144,6 +168,7 @@ function validateApplicationPayload(body, policy, isDraft = false) {
     data: {
       MODE_OF_STUDY,
       COURSE,
+      Attendanc_Mode,
       student_htno,
       MONTH_PASS: matchedMonth || MONTH_PASS,
       YEAR_PASS,
@@ -232,7 +257,7 @@ async function createStudentApplication(studentUserId, body) {
 
     const [insertRes] = await conn.query(
       `INSERT INTO student_applications (
-        student_user_id, application_id, MODE_OF_STUDY, COURSE, student_htno,
+        student_user_id, application_id, MODE_OF_STUDY, COURSE, Attendanc_Mode, student_htno,
         MONTH_PASS, YEAR_PASS, OD_AMOUNT, NAME, GENDER, DOB, FATHER_NAME,
         STUDENT_AADHAR, aadhaar_last4, CATEGORY, MOBILE, MAILID, POSTAL_ADDRESS,
         COLLEGE, GROUPNAME, SECOND_LANGUAGE, MEDIUM,
@@ -241,7 +266,7 @@ async function createStudentApplication(studentUserId, body) {
         PART3_CLASS, PART3_MONTH, PART3_YEAR, PART3_GRADE,
         payment_status, Remarks, application_status, payment_locked, fee_snapshot_at, submitted_at
       ) VALUES (
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -255,6 +280,7 @@ async function createStudentApplication(studentUserId, body) {
         applicationId,
         feeResult.modeOfStudy,
         feeResult.course,
+        data.Attendanc_Mode,
         data.student_htno,
         data.MONTH_PASS,
         feeResult.yearPass,
@@ -368,7 +394,7 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
 
     await conn.query(
       `UPDATE student_applications SET
-        MODE_OF_STUDY = ?, COURSE = ?, student_htno = ?, MONTH_PASS = ?, YEAR_PASS = ?,
+        MODE_OF_STUDY = ?, COURSE = ?, Attendanc_Mode = ?, student_htno = ?, MONTH_PASS = ?, YEAR_PASS = ?,
         OD_AMOUNT = ?, fee_snapshot_at = NOW(),
         NAME = ?, GENDER = ?, DOB = ?, FATHER_NAME = ?,
         STUDENT_AADHAR = ?, aadhaar_last4 = ?, CATEGORY = ?, MOBILE = ?, MAILID = ?,
@@ -382,6 +408,7 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
       [
         feeResult.modeOfStudy,
         feeResult.course,
+        data.Attendanc_Mode,
         data.student_htno,
         data.MONTH_PASS,
         feeResult.yearPass,
@@ -437,6 +464,8 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
 
 module.exports = {
   getUniversityPolicy,
+  isInPersonEligible,
+  validateApplicationPayload,
   sanitizeApplicationForClient,
   createStudentApplication,
   updateStudentApplication

@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const modeSel = document.getElementById('MODE_OF_STUDY');
   const courseSel = document.getElementById('COURSE');
+  const attendanceSel = document.getElementById('Attendanc_Mode');
   const monthSel = document.getElementById('MONTH_PASS');
   const yearSel = document.getElementById('YEAR_PASS');
   const feeBox = document.getElementById('feeResultBox');
@@ -122,6 +123,40 @@ document.addEventListener('DOMContentLoaded', async () => {
     courseSel.disabled = false;
   }
 
+  function isInPersonEligible(modeName, courseCode) {
+    const mode = String(modeName || '').trim().toUpperCase();
+    const course = String(courseCode || '').trim().toUpperCase();
+    return mode === 'REGULAR' && ['PG', 'MPHIL', 'PHD'].includes(course);
+  }
+
+  function syncAttendanceMode(preferredValue = null) {
+    if (!attendanceSel) return;
+    const mode = modeSel.value;
+    const course = courseSel.value;
+
+    if (!mode || !course) {
+      attendanceSel.innerHTML = '<option value="">-- Select Course First --</option>';
+      attendanceSel.value = '';
+      attendanceSel.disabled = true;
+      return;
+    }
+
+    if (isInPersonEligible(mode, course)) {
+      const currentVal = preferredValue !== null ? preferredValue : attendanceSel.value;
+      attendanceSel.innerHTML =
+        '<option value="">-- Select Attendance Mode --</option>' +
+        '<option value="In-Person">In-Person</option>' +
+        '<option value="In-Absentia">In-Absentia</option>';
+      attendanceSel.disabled = false;
+      attendanceSel.value =
+        currentVal === 'In-Person' || currentVal === 'In-Absentia' ? currentVal : '';
+    } else {
+      attendanceSel.innerHTML = '<option value="In-Absentia">In-Absentia</option>';
+      attendanceSel.value = 'In-Absentia';
+      attendanceSel.disabled = true;
+    }
+  }
+
   function updateConditionalCourseMarkers(courseCode) {
     const isUg = String(courseCode || '').toUpperCase() === 'UG';
     document.getElementById('groupReqMark').classList.toggle('d-none', !isUg);
@@ -183,9 +218,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   modeSel.addEventListener('change', () => {
     populateCoursesForMode(modeSel.value);
+    syncAttendanceMode('');
     triggerFeeCalculation();
   });
-  courseSel.addEventListener('change', triggerFeeCalculation);
+  courseSel.addEventListener('change', () => {
+    syncAttendanceMode();
+    triggerFeeCalculation();
+  });
   monthSel.addEventListener('change', triggerFeeCalculation);
   yearSel.addEventListener('change', triggerFeeCalculation);
 
@@ -205,6 +244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     modeSel.value = a.MODE_OF_STUDY;
     populateCoursesForMode(a.MODE_OF_STUDY);
     courseSel.value = a.COURSE;
+    syncAttendanceMode(a.Attendanc_Mode || '');
     monthSel.value = a.MONTH_PASS;
     yearSel.value = String(a.YEAR_PASS);
 
@@ -274,6 +314,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const payload = { saveAs };
     for (const [k, v] of fd.entries()) {
       payload[k] = typeof v === 'string' ? v.trim() : v;
+    }
+    if (attendanceSel) {
+      payload.Attendanc_Mode = isInPersonEligible(modeSel.value, courseSel.value)
+        ? attendanceSel.value
+        : 'In-Absentia';
     }
     return payload;
   }
@@ -374,7 +419,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="row g-3 align-items-start mb-4">
         <div class="col-md-9">
           <h5 class="fw-bold text-primary mb-1">Application ID: ${escapeHtml(a.application_id)}</h5>
-          <div class="text-muted small mb-2">Mode: <strong>${escapeHtml(a.MODE_OF_STUDY)}</strong> | Course: <strong>${escapeHtml(a.COURSE)}</strong> | Passing: <strong>${escapeHtml(a.MONTH_PASS)} ${escapeHtml(a.YEAR_PASS)}</strong></div>
+          <div class="text-muted small mb-2">Mode: <strong>${escapeHtml(a.MODE_OF_STUDY)}</strong> | Course: <strong>${escapeHtml(a.COURSE)}</strong> | Attendance: <strong>${escapeHtml(a.Attendanc_Mode || 'In-Absentia')}</strong> | Passing: <strong>${escapeHtml(a.MONTH_PASS)} ${escapeHtml(a.YEAR_PASS)}</strong></div>
           <div class="fee-banner d-inline-block">
             <span class="fw-semibold">Original Degree Application Fee:</span>
             <span class="fs-4 fw-bold text-danger ms-2">${formatINR(a.OD_AMOUNT)}</span>
