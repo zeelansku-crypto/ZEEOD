@@ -90,16 +90,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function populateCoursesForMode(modeName) {
+    const normalizedMode = String(modeName || '').trim().toLowerCase();
     const supported = (state.formOptions.courses || []).filter(
-      (c) => c.mode_name.toLowerCase() === String(modeName || '').toLowerCase()
+      (c) => c.mode_name.toLowerCase() === normalizedMode
     );
     if (supported.length === 0) {
       courseSel.innerHTML = '<option value="">-- Select Mode First --</option>';
       courseSel.disabled = true;
       return;
     }
+
+    const extraRegularUgOption =
+      normalizedMode === 'regular' &&
+      !supported.some(
+        (c) =>
+          String(c.course_code || '').toUpperCase() === 'UG' &&
+          /under\s*grad/i.test(String(c.course_label || ''))
+      )
+        ? '<option value="UG">UG - Under Graduation (UG)</option>'
+        : '';
+
     courseSel.innerHTML =
       '<option value="">-- Select Course --</option>' +
+      extraRegularUgOption +
       supported
         .map(
           (c) =>
