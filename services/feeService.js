@@ -1,7 +1,8 @@
 /**
  * Authoritative OD Fee Calculation Engine
  * Implements the confirmed Sri Krishnadevaraya University OD Fee Policy:
- *  - Regular (UG, PG, BTECH, BED, MPHIL, PHD): uses shared 'UG/PG' fee schedule by passing year.
+ *  - Regular (UG, PG): uses shared 'UG/PG' fee schedule by passing year.
+ *  - Other Regular courses (BTECH, BED, MPHIL, PHD, etc.): only match explicitly configured fee records (never auto-assigned UG/PG).
  *  - Regular years after 2022: ONLY if explicitly configured by University Admin (no extrapolation).
  *  - Distance (UG, PG, BED, MPHIL): uses exact course & year fee (no fallback to 2025).
  *  - Missing fee: returns exact University error message, never 0, blocks payment.
@@ -90,8 +91,8 @@ async function calculateOdFee({ modeOfStudy, course, monthPass, yearPass }, conn
     `SELECT c.id, m.mode_name, c.course_code, c.course_label, c.fee_schedule_group
      FROM courses c
      INNER JOIN modes_of_study m ON m.id = c.mode_id
-     WHERE LOWER(m.mode_name) = LOWER(?)
-       AND UPPER(c.course_code) = UPPER(?)
+     WHERE TRIM(LOWER(m.mode_name)) = LOWER(?)
+       AND TRIM(UPPER(c.course_code)) = UPPER(?)
        AND c.is_active = 1
        AND m.is_active = 1
      LIMIT 1`,
@@ -107,19 +108,34 @@ async function calculateOdFee({ modeOfStudy, course, monthPass, yearPass }, conn
   }
 
   const courseMeta = courseRows[0];
+  const normalizedMode = String(courseMeta.mode_name || '').trim().toUpperCase();
+  const normalizedCourse = String(courseMeta.course_code || '').trim().toUpperCase();
 
-  // 2. Lookup exact active fee record in od_fee_structure
-  // For Regular (all 6 courses), fee_schedule_group is 'UG/PG'.
-  // For Distance (UG, PG, BED, MPHIL), fee_schedule_group is the exact course_code.
+  // 2. Determine authoritative fee category:
+  // - Regular + UG -> 'UG/PG'
+  // - Regular + PG -> 'UG/PG'
+  // - Other Regular courses (BTECH, BED, MPHIL, PHD, etc.) -> exact course_code only (never auto-assigned UG/PG)
+  // - Distance -> unchanged (uses configured fee_schedule_group / exact course_code)
+  let effectiveCourseGroup;
+  if (normalizedMode === 'REGULAR') {
+    effectiveCourseGroup =
+      normalizedCourse === 'UG' || normalizedCourse === 'PG'
+        ? 'UG/PG'
+        : normalizedCourse;
+  } else {
+    effectiveCourseGroup = String(courseMeta.fee_schedule_group || normalizedCourse).trim().toUpperCase();
+  }
+
+  // 3. Lookup exact active fee record in od_fee_structure
   const [feeRows] = await db.query(
     `SELECT id, mode_of_study, course_group, passed_year, od_fee
      FROM od_fee_structure
-     WHERE LOWER(mode_of_study) = LOWER(?)
-       AND UPPER(course_group) = UPPER(?)
+     WHERE TRIM(LOWER(mode_of_study)) = LOWER(?)
+       AND TRIM(UPPER(course_group)) = UPPER(?)
        AND passed_year = ?
        AND is_active = 1
      LIMIT 1`,
-    [courseMeta.mode_name, courseMeta.fee_schedule_group, numericYear]
+    [String(courseMeta.mode_name || '').trim(), effectiveCourseGroup, numericYear]
   );
 
   if (feeRows.length === 0) {
