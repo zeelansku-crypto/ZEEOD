@@ -9,7 +9,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function syncFeeCourseOptions() {
     if (feeModeSel.value === 'Regular') {
-      feeCourseSel.innerHTML = '<option value="UG/PG">UG/PG (Common Regular Schedule for UG, PG, BTECH, BED, MPHIL, PHD)</option>';
+      feeCourseSel.innerHTML = [
+        '<option value="UG/PG">UG/PG (Regular UG &amp; PG Schedule)</option>',
+        '<option value="BTECH">BTECH (Bachelor of Technology)</option>',
+        '<option value="BED">BED (Bachelor of Education)</option>',
+        '<option value="MPHIL">MPHIL (Master of Philosophy)</option>',
+        '<option value="PHD">PHD (Doctor of Philosophy)</option>',
+        '<option value="UG-PHARMACY">UG-Pharmacy (Bachelor of Pharmacy)</option>',
+        '<option value="BPED">BPED (Bachelor of Physical Education)</option>'
+      ].join('');
     } else {
       feeCourseSel.innerHTML = [
         '<option value="UG">UG</option>',

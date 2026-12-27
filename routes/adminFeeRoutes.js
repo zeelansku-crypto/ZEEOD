@@ -67,8 +67,13 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Mode of Study must be Regular or Distance.' });
     }
     if (modeOfStudy === 'Regular') {
-      // Enforce University policy: all 6 Regular courses share UG/PG fee schedule
-      courseGroup = 'UG/PG';
+      const allowedRegularGroups = ['UG/PG', 'BTECH', 'BED', 'MPHIL', 'PHD', 'UG-PHARMACY', 'BPED'];
+      if (!allowedRegularGroups.includes(courseGroup)) {
+        return res.status(400).json({
+          success: false,
+          message: `For Regular mode, Course / Fee Schedule Group must be one of: ${allowedRegularGroups.join(', ')}.`
+        });
+      }
     } else if (!['UG', 'PG', 'BED', 'MPHIL'].includes(courseGroup)) {
       return res.status(400).json({
         success: false,
