@@ -16,6 +16,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const modeSel = document.getElementById('MODE_OF_STUDY');
   const courseSel = document.getElementById('COURSE');
   const attendanceSel = document.getElementById('Attendanc_Mode');
+  const degreeSel = document.getElementById('Degree');
+  const degreeNameSel = document.getElementById('Degree_name');
+  const groupCombSel = document.getElementById('group_combination');
   const monthSel = document.getElementById('MONTH_PASS');
   const yearSel = document.getElementById('YEAR_PASS');
   const feeBox = document.getElementById('feeResultBox');
@@ -157,9 +160,131 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function getCourseMasterRowsForCourse(courseCode) {
+    const code = String(courseCode || '').trim().toUpperCase();
+    const allRows = (state.formOptions && state.formOptions.courseMaster) || [];
+    if (!code) return [];
+    const byCourse = allRows.filter((r) => String(r.course_code || '').trim().toUpperCase() === code);
+    if (byCourse.length > 0) return byCourse;
+    return allRows.filter((r) => String(r.Degree || '').trim().toUpperCase() === code);
+  }
+
+  function uniqueNonEmpty(values) {
+    const seen = new Set();
+    const out = [];
+    for (const v of values) {
+      const s = String(v || '').trim();
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  function resetSelect(sel, placeholder, disabled = true) {
+    if (!sel) return;
+    sel.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>`;
+    sel.value = '';
+    sel.disabled = disabled;
+  }
+
+  function setReqMark(id, visible) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('d-none', !visible);
+  }
+
+  function populateGroupCombinations(courseCode, degreeVal, degreeNameVal, preferredGroup = '') {
+    const rows = getCourseMasterRowsForCourse(courseCode).filter((r) => {
+      if (String(r.Degree || '').trim() !== String(degreeVal || '').trim()) return false;
+      if (degreeNameVal) {
+        return String(r.Degree_name || '').trim() === String(degreeNameVal || '').trim();
+      }
+      return true;
+    });
+    const groups = uniqueNonEmpty(rows.map((r) => r.group_combination));
+    if (groups.length === 0) {
+      resetSelect(groupCombSel, '-- Not Applicable --', true);
+      setReqMark('groupCombReqMark', false);
+      return;
+    }
+    groupCombSel.innerHTML =
+      '<option value="">-- Select Group_Combination --</option>' +
+      groups.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+    groupCombSel.disabled = false;
+    groupCombSel.value = groups.includes(preferredGroup) ? preferredGroup : '';
+    setReqMark('groupCombReqMark', true);
+  }
+
+  function populateDegreeNames(courseCode, degreeVal, preferredDegreeName = '', preferredGroup = '') {
+    resetSelect(groupCombSel, '-- Select Degree_Name First --', true);
+    setReqMark('groupCombReqMark', false);
+
+    if (!degreeVal) {
+      resetSelect(degreeNameSel, '-- Select Degree First --', true);
+      setReqMark('degreeNameReqMark', false);
+      return;
+    }
+
+    const rows = getCourseMasterRowsForCourse(courseCode).filter(
+      (r) => String(r.Degree || '').trim() === String(degreeVal || '').trim()
+    );
+    const degreeNames = uniqueNonEmpty(rows.map((r) => r.Degree_name));
+
+    if (degreeNames.length === 0) {
+      resetSelect(degreeNameSel, '-- Not Applicable --', true);
+      setReqMark('degreeNameReqMark', false);
+      populateGroupCombinations(courseCode, degreeVal, '', preferredGroup);
+      return;
+    }
+
+    degreeNameSel.innerHTML =
+      '<option value="">-- Select Degree_Name --</option>' +
+      degreeNames.map((dn) => `<option value="${escapeHtml(dn)}">${escapeHtml(dn)}</option>`).join('');
+    degreeNameSel.disabled = false;
+    degreeNameSel.value = degreeNames.includes(preferredDegreeName) ? preferredDegreeName : '';
+    setReqMark('degreeNameReqMark', true);
+
+    if (degreeNameSel.value) {
+      populateGroupCombinations(courseCode, degreeVal, degreeNameSel.value, preferredGroup);
+    }
+  }
+
+  function populateDegreeOptions(courseCode, preferredDegree = '', preferredDegreeName = '', preferredGroup = '') {
+    resetSelect(degreeNameSel, '-- Select Degree First --', true);
+    resetSelect(groupCombSel, '-- Select Degree_Name First --', true);
+    setReqMark('degreeNameReqMark', false);
+    setReqMark('groupCombReqMark', false);
+
+    if (!courseCode) {
+      resetSelect(degreeSel, '-- Select Course First --', true);
+      setReqMark('degreeReqMark', false);
+      return;
+    }
+
+    const rows = getCourseMasterRowsForCourse(courseCode);
+    const degrees = uniqueNonEmpty(rows.map((r) => r.Degree));
+
+    if (degrees.length === 0) {
+      resetSelect(degreeSel, '-- Not Applicable --', true);
+      setReqMark('degreeReqMark', false);
+      return;
+    }
+
+    degreeSel.innerHTML =
+      '<option value="">-- Select Degree --</option>' +
+      degrees.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    degreeSel.disabled = false;
+    degreeSel.value = degrees.includes(preferredDegree) ? preferredDegree : '';
+    setReqMark('degreeReqMark', true);
+
+    if (degreeSel.value) {
+      populateDegreeNames(courseCode, degreeSel.value, preferredDegreeName, preferredGroup);
+    }
+  }
+
   function updateConditionalCourseMarkers(courseCode) {
     const isUg = String(courseCode || '').toUpperCase() === 'UG';
-    document.getElementById('groupReqMark').classList.toggle('d-none', !isUg);
     document.querySelectorAll('.ug-req').forEach((el) => el.classList.toggle('d-none', !isUg));
   }
 
@@ -219,12 +344,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   modeSel.addEventListener('change', () => {
     populateCoursesForMode(modeSel.value);
     syncAttendanceMode('');
+    populateDegreeOptions('');
     triggerFeeCalculation();
   });
   courseSel.addEventListener('change', () => {
     syncAttendanceMode();
+    populateDegreeOptions(courseSel.value);
     triggerFeeCalculation();
   });
+  if (degreeSel) {
+    degreeSel.addEventListener('change', () => {
+      populateDegreeNames(courseSel.value, degreeSel.value);
+    });
+  }
+  if (degreeNameSel) {
+    degreeNameSel.addEventListener('change', () => {
+      if (!degreeNameSel.value) {
+        resetSelect(groupCombSel, '-- Select Degree_Name First --', true);
+        setReqMark('groupCombReqMark', false);
+        return;
+      }
+      populateGroupCombinations(courseSel.value, degreeSel.value, degreeNameSel.value);
+    });
+  }
   monthSel.addEventListener('change', triggerFeeCalculation);
   yearSel.addEventListener('change', triggerFeeCalculation);
 
@@ -245,6 +387,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     populateCoursesForMode(a.MODE_OF_STUDY);
     courseSel.value = a.COURSE;
     syncAttendanceMode(a.Attendanc_Mode || '');
+    populateDegreeOptions(a.COURSE, a.Degree || '', a.Degree_name || '', a.group_combination || '');
     monthSel.value = a.MONTH_PASS;
     yearSel.value = String(a.YEAR_PASS);
 
@@ -252,7 +395,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const fieldNames = [
       'student_htno', 'NAME', 'GENDER', 'DOB', 'FATHER_NAME', 'CATEGORY',
-      'MOBILE', 'MAILID', 'POSTAL_ADDRESS', 'COLLEGE', 'GROUPNAME',
+      'MOBILE', 'MAILID', 'POSTAL_ADDRESS', 'COLLEGE',
       'SECOND_LANGUAGE', 'MEDIUM',
       'PART1_CLASS', 'PART1_MONTH', 'PART1_YEAR', 'PART1_GRADE',
       'PART2_CLASS', 'PART2_MONTH', 'PART2_YEAR', 'PART2_GRADE',
@@ -320,6 +463,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? attendanceSel.value
         : 'In-Absentia';
     }
+    if (degreeSel) payload.Degree = degreeSel.disabled ? '' : degreeSel.value;
+    if (degreeNameSel) payload.Degree_name = degreeNameSel.disabled ? '' : degreeNameSel.value;
+    if (groupCombSel) payload.group_combination = groupCombSel.disabled ? '' : groupCombSel.value;
     return payload;
   }
 
@@ -438,7 +584,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             <tr><th class="table-light">Mobile</th><td>${escapeHtml(a.MOBILE)}</td><th class="table-light">Email</th><td>${escapeHtml(a.MAILID)}</td></tr>
             <tr><th class="table-light">College</th><td colspan="3">${escapeHtml(a.COLLEGE)}</td></tr>
             <tr><th class="table-light">Postal Address</th><td colspan="3">${escapeHtml(a.POSTAL_ADDRESS)}</td></tr>
-            <tr><th class="table-light">Group Name</th><td>${escapeHtml(a.GROUPNAME || '-')}</td><th class="table-light">Second Language / Medium</th><td>${escapeHtml(a.SECOND_LANGUAGE || '-')} / ${escapeHtml(a.MEDIUM || '-')}</td></tr>
+            <tr><th class="table-light">Degree</th><td>${escapeHtml(a.Degree || '-')}</td><th class="table-light">Degree_Name</th><td>${escapeHtml(a.Degree_name || '-')}</td></tr>
+            <tr><th class="table-light">Group_Combination</th><td>${escapeHtml(a.group_combination || '-')}</td><th class="table-light">Second Language / Medium</th><td>${escapeHtml(a.SECOND_LANGUAGE || '-')} / ${escapeHtml(a.MEDIUM || '-')}</td></tr>
             <tr><th class="table-light">Part I</th><td colspan="3">${escapeHtml(a.PART1_CLASS || '-')} | ${escapeHtml(a.PART1_MONTH || '-')} ${escapeHtml(a.PART1_YEAR || '-')} | Grade: ${escapeHtml(a.PART1_GRADE || '-')}</td></tr>
             <tr><th class="table-light">Part II</th><td colspan="3">${escapeHtml(a.PART2_CLASS || '-')} | ${escapeHtml(a.PART2_MONTH || '-')} ${escapeHtml(a.PART2_YEAR || '-')} | Grade: ${escapeHtml(a.PART2_GRADE || '-')}</td></tr>
             <tr><th class="table-light">Part III</th><td colspan="3">${escapeHtml(a.PART3_CLASS || '-')} | ${escapeHtml(a.PART3_MONTH || '-')} ${escapeHtml(a.PART3_YEAR || '-')} | Grade: ${escapeHtml(a.PART3_GRADE || '-')}</td></tr>

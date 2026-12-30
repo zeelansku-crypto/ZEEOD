@@ -176,16 +176,32 @@
             <i class="bi bi-book me-2"></i>Academic &amp; Part-wise Passing Details
           </div>
           <div class="p-4">
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-3">
               <div class="col-md-4">
-                <label for="GROUPNAME" class="form-label fw-semibold">Group / Specialization Name <span id="groupReqMark" class="text-danger d-none">*</span></label>
-                <input type="text" class="form-control" id="GROUPNAME" name="GROUPNAME" maxlength="150" placeholder="e.g. B.Sc (MPCS), M.Sc Physics" />
+                <label for="Degree" class="form-label fw-semibold">Degree <span id="degreeReqMark" class="text-danger d-none">*</span></label>
+                <select class="form-select" id="Degree" name="Degree" disabled>
+                  <option value="">-- Select Course First --</option>
+                </select>
               </div>
               <div class="col-md-4">
+                <label for="Degree_name" class="form-label fw-semibold">Degree_Name <span id="degreeNameReqMark" class="text-danger d-none">*</span></label>
+                <select class="form-select" id="Degree_name" name="Degree_name" disabled>
+                  <option value="">-- Select Degree First --</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="group_combination" class="form-label fw-semibold">Group_Combination <span id="groupCombReqMark" class="text-danger d-none">*</span></label>
+                <select class="form-select" id="group_combination" name="group_combination" disabled>
+                  <option value="">-- Select Degree_Name First --</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
                 <label for="SECOND_LANGUAGE" class="form-label fw-semibold">Second Language</label>
                 <input type="text" class="form-control" id="SECOND_LANGUAGE" name="SECOND_LANGUAGE" maxlength="100" placeholder="e.g. Telugu / Hindi / Sanskrit" />
               </div>
-              <div class="col-md-4">
+              <div class="col-md-6">
                 <label for="MEDIUM" class="form-label fw-semibold">Medium of Instruction</label>
                 <select class="form-select" id="MEDIUM" name="MEDIUM">
                   <option value="">-- Select Medium --</option>
@@ -329,6 +345,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/js/api.js"></script>
-  <script src="/js/application-form.js?v=3"></script>
+  <script src="/js/application-form.js?v=4"></script>
 </body>
 </html>

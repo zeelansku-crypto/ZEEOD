@@ -156,7 +156,6 @@ function validateApplicationPayload(body, policy, isDraft = false) {
       errors.push('Part 1 Class, Month, and Year are required.');
     }
     if (COURSE === 'UG') {
-      if (!GROUPNAME) errors.push('Group Name is required for UG courses.');
       if (!PART2_CLASS || !PART2_MONTH || !PART2_YEAR) {
         errors.push('Part 2 Class, Month, and Year are required for UG courses.');
       }
@@ -209,6 +208,96 @@ function validateApplicationPayload(body, policy, isDraft = false) {
 }
 
 /**
+ * Validate Degree, Degree_name, and group_combination against course_master table.
+ * Prevents submitting invalid combinations that do not exist in the database.
+ */
+async function validateCourseMasterSelection(conn, courseCode, degree, degreeName, groupCombination, isDraft = false) {
+  const code = String(courseCode || '').trim().toUpperCase();
+  if (!code) {
+    return { valid: true, Degree: null, Degree_name: null, group_combination: null };
+  }
+
+  let [rows] = await conn.query(
+    `SELECT Degree, Degree_name, group_combination
+     FROM course_master
+     WHERE is_active = 1 AND UPPER(TRIM(course_code)) = ?`,
+    [code]
+  );
+
+  if (rows.length === 0) {
+    [rows] = await conn.query(
+      `SELECT Degree, Degree_name, group_combination
+       FROM course_master
+       WHERE is_active = 1 AND UPPER(TRIM(Degree)) = ?`,
+      [code]
+    );
+  }
+
+  if (rows.length === 0) {
+    return {
+      valid: true,
+      Degree: degree || null,
+      Degree_name: degreeName || null,
+      group_combination: groupCombination || null
+    };
+  }
+
+  const cleanDeg = String(degree || '').trim();
+  const cleanDegName = String(degreeName || '').trim();
+  const cleanGrp = String(groupCombination || '').trim();
+
+  const validDegrees = new Set(rows.map((r) => String(r.Degree || '').trim()).filter(Boolean));
+  if (validDegrees.size > 0) {
+    if (!cleanDeg) {
+      if (!isDraft) return { valid: false, message: 'Please select a valid Degree for the chosen Course.' };
+      return { valid: true, Degree: null, Degree_name: null, group_combination: null };
+    }
+    if (!validDegrees.has(cleanDeg)) {
+      return { valid: false, message: `Selected Degree "${cleanDeg}" is not valid for Course ${code}.` };
+    }
+  }
+
+  const degRows = rows.filter((r) => String(r.Degree || '').trim() === cleanDeg);
+  const validDegNames = new Set(degRows.map((r) => String(r.Degree_name || '').trim()).filter(Boolean));
+
+  let finalDegName = null;
+  if (validDegNames.size > 0) {
+    if (!cleanDegName) {
+      if (!isDraft) return { valid: false, message: 'Please select a valid Degree_Name for the chosen Degree.' };
+      return { valid: true, Degree: cleanDeg, Degree_name: null, group_combination: null };
+    }
+    if (!validDegNames.has(cleanDegName)) {
+      return { valid: false, message: `Selected Degree_Name "${cleanDegName}" is not valid for Degree ${cleanDeg}.` };
+    }
+    finalDegName = cleanDegName;
+  }
+
+  const grpRows = finalDegName
+    ? degRows.filter((r) => String(r.Degree_name || '').trim() === finalDegName)
+    : degRows;
+  const validGroups = new Set(grpRows.map((r) => String(r.group_combination || '').trim()).filter(Boolean));
+
+  let finalGrp = null;
+  if (validGroups.size > 0) {
+    if (!cleanGrp) {
+      if (!isDraft) return { valid: false, message: 'Please select a valid Group_Combination for the chosen Degree_Name.' };
+      return { valid: true, Degree: cleanDeg, Degree_name: finalDegName, group_combination: null };
+    }
+    if (!validGroups.has(cleanGrp)) {
+      return { valid: false, message: `Selected Group_Combination "${cleanGrp}" is not valid for the chosen Degree.` };
+    }
+    finalGrp = cleanGrp;
+  }
+
+  return {
+    valid: true,
+    Degree: cleanDeg || null,
+    Degree_name: finalDegName,
+    group_combination: finalGrp
+  };
+}
+
+/**
  * Strip encrypted Aadhaar ciphertext and present safe masked Aadhaar to clients.
  */
 function sanitizeApplicationForClient(row, includeFullAadhaar = false) {
@@ -256,6 +345,24 @@ async function createStudentApplication(studentUserId, body) {
       err.statusCode = feeResult.statusCode || 422;
       throw err;
     }
+
+    // Validate Degree, Degree_name, and group_combination against course_master
+    const cmCheck = await validateCourseMasterSelection(
+      conn,
+      feeResult.course,
+      data.Degree,
+      data.Degree_name,
+      data.group_combination,
+      isDraft
+    );
+    if (!cmCheck.valid) {
+      const err = new Error(cmCheck.message);
+      err.statusCode = 400;
+      throw err;
+    }
+    data.Degree = cmCheck.Degree;
+    data.Degree_name = cmCheck.Degree_name;
+    data.group_combination = cmCheck.group_combination;
 
     const applicationId = await generateUniqueApplicationId(conn, policy.yearPrefix);
     const { encrypted: encAadhaar, last4 } = encryptAadhaar(data.STUDENT_AADHAR_RAW);
@@ -392,6 +499,24 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
       throw err;
     }
 
+    // Validate Degree, Degree_name, and group_combination against course_master
+    const cmCheck = await validateCourseMasterSelection(
+      conn,
+      feeResult.course,
+      data.Degree,
+      data.Degree_name,
+      data.group_combination,
+      isDraft
+    );
+    if (!cmCheck.valid) {
+      const err = new Error(cmCheck.message);
+      err.statusCode = 400;
+      throw err;
+    }
+    data.Degree = cmCheck.Degree;
+    data.Degree_name = cmCheck.Degree_name;
+    data.group_combination = cmCheck.group_combination;
+
     // Preserve existing encrypted Aadhaar if student did not re-enter a new 12-digit value
     let encAadhaar = existing.STUDENT_AADHAR;
     let last4 = existing.aadhaar_last4;
@@ -482,6 +607,7 @@ module.exports = {
   getUniversityPolicy,
   isInPersonEligible,
   validateApplicationPayload,
+  validateCourseMasterSelection,
   sanitizeApplicationForClient,
   createStudentApplication,
   updateStudentApplication
