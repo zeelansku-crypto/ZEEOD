@@ -32,6 +32,19 @@ async function getModesAndCourses() {
      ORDER BY c.mode_id ASC, c.id ASC`
   );
 
+  let courseMaster = [];
+  try {
+    const [cmRows] = await pool.query(
+      `SELECT id, slno, course_code, course_name, Degree, Degree_name, group_combination
+       FROM course_master
+       WHERE is_active = 1
+       ORDER BY slno ASC, id ASC`
+    );
+    courseMaster = cmRows;
+  } catch (_err) {
+    courseMaster = [];
+  }
+
   // Also fetch configurable year bounds from university_settings
   const [settingsRows] = await pool.query(
     `SELECT setting_key, setting_value FROM university_settings
@@ -45,6 +58,7 @@ async function getModesAndCourses() {
   return {
     modes,
     courses,
+    courseMaster,
     months: VALID_MONTHS,
     yearMin: Number(settings.allowed_passing_year_min || 1980),
     yearMax: Number(settings.allowed_passing_year_max || 2026),

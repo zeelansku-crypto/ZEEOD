@@ -89,6 +89,22 @@ CREATE TABLE IF NOT EXISTS courses (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 5b. Course Master Catalog (Source: COURSE_MASTER.xlsx, Worksheet 'COURSE')
+CREATE TABLE IF NOT EXISTS course_master (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slno INT UNSIGNED NULL,
+    course_code VARCHAR(50) NOT NULL,
+    course_name VARCHAR(150) NOT NULL,
+    Degree VARCHAR(100) NULL,
+    Degree_name VARCHAR(255) NULL,
+    group_combination VARCHAR(255) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_cm_course_code (course_code),
+    KEY idx_cm_degree (course_code, Degree)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 6. OD Fee Structure (Source: Excel Sheet 'OD_FEE_COLLECTING' - 44 initial records)
 CREATE TABLE IF NOT EXISTS od_fee_structure (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -145,6 +161,9 @@ CREATE TABLE IF NOT EXISTS student_applications (
     MODE_OF_STUDY VARCHAR(50) NOT NULL,
     COURSE VARCHAR(50) NOT NULL,
     Attendanc_Mode VARCHAR(30) NULL,
+    Degree VARCHAR(100) NULL,
+    Degree_name VARCHAR(255) NULL,
+    group_combination VARCHAR(255) NULL,
     student_htno VARCHAR(50) NOT NULL,
     MONTH_PASS VARCHAR(20) NOT NULL,
     YEAR_PASS SMALLINT UNSIGNED NOT NULL,

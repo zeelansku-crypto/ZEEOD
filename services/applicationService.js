@@ -61,6 +61,9 @@ function validateApplicationPayload(body, policy, isDraft = false) {
   const MODE_OF_STUDY = cleanStr(body.MODE_OF_STUDY, 50);
   const COURSE = cleanStr(body.COURSE, 50).toUpperCase();
   const RAW_ATTENDANCE_MODE = cleanStr(body.Attendanc_Mode, 30);
+  const Degree = cleanStr(body.Degree, 100);
+  const Degree_name = cleanStr(body.Degree_name, 255);
+  const group_combination = cleanStr(body.group_combination, 255);
   const MONTH_PASS = cleanStr(body.MONTH_PASS, 20);
   const YEAR_PASS = Number(body.YEAR_PASS);
 
@@ -169,6 +172,9 @@ function validateApplicationPayload(body, policy, isDraft = false) {
       MODE_OF_STUDY,
       COURSE,
       Attendanc_Mode,
+      Degree: Degree || null,
+      Degree_name: Degree_name || null,
+      group_combination: group_combination || null,
       student_htno,
       MONTH_PASS: matchedMonth || MONTH_PASS,
       YEAR_PASS,
@@ -257,7 +263,8 @@ async function createStudentApplication(studentUserId, body) {
 
     const [insertRes] = await conn.query(
       `INSERT INTO student_applications (
-        student_user_id, application_id, MODE_OF_STUDY, COURSE, Attendanc_Mode, student_htno,
+        student_user_id, application_id, MODE_OF_STUDY, COURSE, Attendanc_Mode,
+        Degree, Degree_name, group_combination, student_htno,
         MONTH_PASS, YEAR_PASS, OD_AMOUNT, NAME, GENDER, DOB, FATHER_NAME,
         STUDENT_AADHAR, aadhaar_last4, CATEGORY, MOBILE, MAILID, POSTAL_ADDRESS,
         COLLEGE, GROUPNAME, SECOND_LANGUAGE, MEDIUM,
@@ -266,7 +273,8 @@ async function createStudentApplication(studentUserId, body) {
         PART3_CLASS, PART3_MONTH, PART3_YEAR, PART3_GRADE,
         payment_status, Remarks, application_status, payment_locked, fee_snapshot_at, submitted_at
       ) VALUES (
-        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -281,6 +289,9 @@ async function createStudentApplication(studentUserId, body) {
         feeResult.modeOfStudy,
         feeResult.course,
         data.Attendanc_Mode,
+        data.Degree,
+        data.Degree_name,
+        data.group_combination,
         data.student_htno,
         data.MONTH_PASS,
         feeResult.yearPass,
@@ -394,7 +405,9 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
 
     await conn.query(
       `UPDATE student_applications SET
-        MODE_OF_STUDY = ?, COURSE = ?, Attendanc_Mode = ?, student_htno = ?, MONTH_PASS = ?, YEAR_PASS = ?,
+        MODE_OF_STUDY = ?, COURSE = ?, Attendanc_Mode = ?,
+        Degree = ?, Degree_name = ?, group_combination = ?,
+        student_htno = ?, MONTH_PASS = ?, YEAR_PASS = ?,
         OD_AMOUNT = ?, fee_snapshot_at = NOW(),
         NAME = ?, GENDER = ?, DOB = ?, FATHER_NAME = ?,
         STUDENT_AADHAR = ?, aadhaar_last4 = ?, CATEGORY = ?, MOBILE = ?, MAILID = ?,
@@ -409,6 +422,9 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
         feeResult.modeOfStudy,
         feeResult.course,
         data.Attendanc_Mode,
+        data.Degree,
+        data.Degree_name,
+        data.group_combination,
         data.student_htno,
         data.MONTH_PASS,
         feeResult.yearPass,
