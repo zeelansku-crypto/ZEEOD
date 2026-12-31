@@ -178,8 +178,8 @@ async function calculateOdFee({ modeOfStudy, course, monthPass, yearPass }, conn
   };
   const effectiveCourseGroup = String(courseMeta.course_code || '').trim().toUpperCase();
 
-  // 2. Lookup exact active fee record in od_fee_structure_new
-  let [feeRows] = await db.query(
+  // 2. Lookup exact active fee record in od_fee_structure_new by (Mode_of_study, Course_group, Passed_year)
+  const [feeRows] = await db.query(
     `SELECT id, Mode_of_study, Course_group, Passed_year, OD_FEE
      FROM od_fee_structure_new
      WHERE TRIM(LOWER(Mode_of_study)) = LOWER(?)
@@ -189,20 +189,6 @@ async function calculateOdFee({ modeOfStudy, course, monthPass, yearPass }, conn
      LIMIT 1`,
     [String(courseMeta.mode_name || '').trim(), effectiveCourseGroup, numericYear]
   );
-
-  // For Distance mode (UG, PG, BED, MPHIL): apply the configured Distance fee irrespective of Year of Passing
-  if (feeRows.length === 0 && String(courseMeta.mode_name || '').trim().toLowerCase() === 'distance') {
-    [feeRows] = await db.query(
-      `SELECT id, Mode_of_study, Course_group, Passed_year, OD_FEE
-       FROM od_fee_structure_new
-       WHERE TRIM(LOWER(Mode_of_study)) = 'distance'
-         AND TRIM(UPPER(Course_group)) = UPPER(?)
-         AND is_active = 1
-       ORDER BY Passed_year DESC
-       LIMIT 1`,
-      [effectiveCourseGroup]
-    );
-  }
 
   if (feeRows.length === 0) {
     return {

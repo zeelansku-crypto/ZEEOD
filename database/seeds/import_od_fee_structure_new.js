@@ -22,6 +22,7 @@ const REGULAR_CONVOCATION_FEES = [
 ];
 
 const REGULAR_COURSE_GROUPS = ['UG', 'PG', 'BED', 'MPHIL', 'PHD', 'BTECH'];
+const DISTANCE_COURSE_GROUPS = ['UG', 'PG', 'BED', 'MPHIL'];
 
 async function seedOdFeeStructureNew() {
   return withTransaction(async (conn) => {
@@ -54,41 +55,28 @@ async function seedOdFeeStructureNew() {
       }
     }
 
-    // 2. Copy existing Distance mode fee records from od_fee_structure (read-only)
-    const [distanceRows] = await conn.query(
-      `SELECT slno, mode_id, mode_of_study, course_group, passed_year, od_fee, is_active
-       FROM od_fee_structure
-       WHERE TRIM(LOWER(mode_of_study)) = 'distance' AND is_active = 1
-       ORDER BY id ASC`
-    );
-
+    // 2. Insert/upsert Distance mode fees using the exact same year-wise schedule as Regular (1983–2026)
     let distanceCount = 0;
-    for (const r of distanceRows) {
-      await conn.query(
-        `INSERT INTO od_fee_structure_new
-          (slno, mode_id, Mode_of_study, Course_group, Passed_year, OD_FEE, is_active, source_tag)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'COPIED_FROM_OLD_FEE')
-         ON DUPLICATE KEY UPDATE
-          OD_FEE = VALUES(OD_FEE),
-          is_active = VALUES(is_active)`,
-        [
-          r.slno,
-          distanceMode.id,
-          distanceMode.mode_name,
-          String(r.course_group || '').trim().toUpperCase(),
-          Number(r.passed_year),
-          Number(r.od_fee),
-          r.is_active ? 1 : 0
-        ]
-      );
-      distanceCount++;
+    for (const courseGroup of DISTANCE_COURSE_GROUPS) {
+      for (const [slno, year, fee] of REGULAR_CONVOCATION_FEES) {
+        await conn.query(
+          `INSERT INTO od_fee_structure_new
+            (slno, mode_id, Mode_of_study, Course_group, Passed_year, OD_FEE, is_active, source_tag)
+           VALUES (?, ?, ?, ?, ?, ?, 1, 'CONVOCATION_FEE_IMPORT')
+           ON DUPLICATE KEY UPDATE
+            OD_FEE = VALUES(OD_FEE),
+            is_active = 1`,
+          [slno, distanceMode.id, distanceMode.mode_name, courseGroup, year, fee]
+        );
+        distanceCount++;
+      }
     }
 
     const [[totalRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM od_fee_structure_new');
     const [[oldRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM od_fee_structure');
     return {
       regularInserted: regularCount,
-      distanceCopied: distanceCount,
+      distanceInserted: distanceCount,
       totalNewRows: totalRow.cnt,
       oldTableRowsPreserved: oldRow.cnt
     };
