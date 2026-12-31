@@ -95,32 +95,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function populateCoursesForMode(modeName) {
     const normalizedMode = String(modeName || '').trim().toLowerCase();
-    const supported = (state.formOptions.courses || []).filter(
-      (c) => c.mode_name.toLowerCase() === normalizedMode
-    );
-    if (supported.length === 0) {
+    if (!normalizedMode) {
       courseSel.innerHTML = '<option value="">-- Select Mode First --</option>';
       courseSel.disabled = true;
       return;
     }
 
-    const extraRegularUgOption =
-      normalizedMode === 'regular' &&
-      !supported.some(
-        (c) =>
-          String(c.course_code || '').toUpperCase() === 'UG' &&
-          /under\s*grad/i.test(String(c.course_label || ''))
-      )
-        ? '<option value="UG">UG - Under Graduation (UG)</option>'
-        : '';
+    // Both Regular and Distance modes load distinct courses from course_master via /api/student/form-options
+    const supported = ((state.formOptions && state.formOptions.courses) || []).filter(
+      (c) => String(c.mode_name || '').trim().toLowerCase() === normalizedMode
+    );
+    if (supported.length === 0) {
+      courseSel.innerHTML = '<option value="">-- No Courses Available --</option>';
+      courseSel.disabled = true;
+      return;
+    }
 
     courseSel.innerHTML =
       '<option value="">-- Select Course --</option>' +
-      extraRegularUgOption +
       supported
         .map(
           (c) =>
-            `<option value="${escapeHtml(c.course_code)}">${escapeHtml(c.course_code)} — ${escapeHtml(c.course_label)}</option>`
+            `<option value="${escapeHtml(c.course_code)}">${escapeHtml(c.course_code)}</option>`
         )
         .join('');
     courseSel.disabled = false;
@@ -164,9 +160,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const code = String(courseCode || '').trim().toUpperCase();
     const allRows = (state.formOptions && state.formOptions.courseMaster) || [];
     if (!code) return [];
-    const byCourse = allRows.filter((r) => String(r.course_code || '').trim().toUpperCase() === code);
-    if (byCourse.length > 0) return byCourse;
-    return allRows.filter((r) => String(r.Degree || '').trim().toUpperCase() === code);
+    return allRows.filter((r) => String(r.course_code || '').trim().toUpperCase() === code);
   }
 
   function uniqueNonEmpty(values) {
@@ -289,7 +283,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Trigger Backend Fee Calculation when all 4 initial fields are selected
+  let feeRequestSeq = 0;
   async function triggerFeeCalculation() {
+    const reqId = ++feeRequestSeq;
     const modeOfStudy = modeSel.value;
     const course = courseSel.value;
     const monthPass = monthSel.value;
@@ -297,9 +293,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     updateConditionalCourseMarkers(course);
 
+    // Clear any previously displayed fee immediately
+    state.calculatedFee = null;
+
     if (!modeOfStudy || !course || !monthPass || !yearPass) {
-      state.calculatedFee = null;
       feeBox.classList.add('d-none');
+      feeBox.innerHTML = '';
       remainingSection.classList.add('d-none');
       setStep(1);
       return;
@@ -313,6 +312,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         method: 'POST',
         body: { modeOfStudy, course, monthPass, yearPass }
       });
+
+      if (reqId !== feeRequestSeq) return; // Ignore stale response
 
       state.calculatedFee = res.fee;
       feeBox.innerHTML = `
@@ -331,6 +332,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       remainingSection.classList.remove('d-none');
       setStep(2);
     } catch (err) {
+      if (reqId !== feeRequestSeq) return; // Ignore stale error
       state.calculatedFee = null;
       feeBox.innerHTML = `
         <div class="alert alert-danger mb-0 fw-semibold">

@@ -23,15 +23,15 @@ router.get('/', async (req, res, next) => {
     const params = [];
 
     if (req.query.mode) {
-      clauses.push('mode_of_study = ?');
+      clauses.push('TRIM(LOWER(Mode_of_study)) = LOWER(?)');
       params.push(String(req.query.mode).trim());
     }
     if (req.query.courseGroup) {
-      clauses.push('course_group = ?');
+      clauses.push('TRIM(UPPER(Course_group)) = UPPER(?)');
       params.push(String(req.query.courseGroup).trim().toUpperCase());
     }
     if (req.query.passedYear) {
-      clauses.push('passed_year = ?');
+      clauses.push('Passed_year = ?');
       params.push(Number(req.query.passedYear));
     }
     if (req.query.isActive !== undefined && req.query.isActive !== '') {
@@ -41,10 +41,11 @@ router.get('/', async (req, res, next) => {
 
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const [rows] = await pool.query(
-      `SELECT id, slno, mode_of_study, course_group, passed_year, od_fee, is_active, source_tag, updated_at
-       FROM od_fee_structure
+      `SELECT id, slno, Mode_of_study AS mode_of_study, Course_group AS course_group,
+              Passed_year AS passed_year, OD_FEE AS od_fee, is_active, source_tag, updated_at
+       FROM od_fee_structure_new
        ${whereSql}
-       ORDER BY mode_of_study ASC, course_group ASC, passed_year DESC`,
+       ORDER BY Mode_of_study ASC, Course_group ASC, Passed_year DESC`,
       params
     );
 
@@ -67,17 +68,17 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Mode of Study must be Regular or Distance.' });
     }
     if (modeOfStudy === 'Regular') {
-      const allowedRegularGroups = ['UG/PG', 'BTECH', 'BED', 'MPHIL', 'PHD', 'UG-PHARMACY', 'BPED'];
+      const allowedRegularGroups = ['UG', 'PG', 'BTECH', 'BED', 'MPHIL', 'PHD', 'UG/PG', 'UG-PHARMACY', 'BPED'];
       if (!allowedRegularGroups.includes(courseGroup)) {
         return res.status(400).json({
           success: false,
           message: `For Regular mode, Course / Fee Schedule Group must be one of: ${allowedRegularGroups.join(', ')}.`
         });
       }
-    } else if (!['UG', 'PG', 'BED', 'MPHIL'].includes(courseGroup)) {
+    } else if (!['UG', 'PG', 'BED', 'MPHIL', 'PHD', 'BTECH'].includes(courseGroup)) {
       return res.status(400).json({
         success: false,
-        message: 'For Distance mode, Course must be one of: UG, PG, BED, MPHIL.'
+        message: 'For Distance mode, Course must be one of: UG, PG, BED, MPHIL, PHD, BTECH.'
       });
     }
 
@@ -100,7 +101,7 @@ router.post('/', async (req, res, next) => {
       }
 
       const [dup] = await conn.query(
-        'SELECT id FROM od_fee_structure WHERE mode_of_study = ? AND course_group = ? AND passed_year = ? LIMIT 1',
+        'SELECT id FROM od_fee_structure_new WHERE TRIM(LOWER(Mode_of_study)) = LOWER(?) AND TRIM(UPPER(Course_group)) = UPPER(?) AND Passed_year = ? LIMIT 1',
         [modeOfStudy, courseGroup, passedYear]
       );
       if (dup.length > 0) {
@@ -112,29 +113,29 @@ router.post('/', async (req, res, next) => {
       }
 
       const [resInsert] = await conn.query(
-        `INSERT INTO od_fee_structure (mode_id, mode_of_study, course_group, passed_year, od_fee, is_active, source_tag, updated_by)
-         VALUES (?, ?, ?, ?, ?, 1, 'ADMIN_CONFIGURED', ?)`,
-        [modeRows[0].id, modeOfStudy, courseGroup, passedYear, odFee, req.admin.id]
+        `INSERT INTO od_fee_structure_new (mode_id, Mode_of_study, Course_group, Passed_year, OD_FEE, is_active, source_tag)
+         VALUES (?, ?, ?, ?, ?, 1, 'ADMIN_CONFIGURED')`,
+        [modeRows[0].id, modeOfStudy, courseGroup, passedYear, odFee]
       );
 
       const newId = resInsert.insertId;
-      await conn.query(
-        `INSERT INTO fee_change_history (fee_structure_id, action_type, old_fee, new_fee, old_is_active, new_is_active, remarks, changed_by)
-         VALUES (?, 'CREATED', NULL, ?, NULL, 1, ?, ?)`,
-        [newId, odFee, remarks || 'Created by University Admin', req.admin.id]
-      );
 
       await recordAdminAudit(conn, {
         adminUserId: req.admin.id,
         action: 'FEE_CREATED',
-        entityType: 'od_fee_structure',
+        entityType: 'od_fee_structure_new',
         entityId: newId,
         reason: remarks || 'Added new OD fee record',
         afterObj: { mode_of_study: modeOfStudy, course_group: courseGroup, passed_year: passedYear, od_fee: odFee },
         req
       });
 
-      const [fresh] = await conn.query('SELECT * FROM od_fee_structure WHERE id = ?', [newId]);
+      const [fresh] = await conn.query(
+        `SELECT id, slno, Mode_of_study AS mode_of_study, Course_group AS course_group,
+                Passed_year AS passed_year, OD_FEE AS od_fee, is_active, source_tag, updated_at
+         FROM od_fee_structure_new WHERE id = ?`,
+        [newId]
+      );
       return fresh[0];
     });
 
@@ -161,7 +162,12 @@ router.put('/:id', async (req, res, next) => {
     }
 
     const updated = await withTransaction(async (conn) => {
-      const [rows] = await conn.query('SELECT * FROM od_fee_structure WHERE id = ? LIMIT 1 FOR UPDATE', [id]);
+      const [rows] = await conn.query(
+        `SELECT id, Mode_of_study AS mode_of_study, Course_group AS course_group,
+                Passed_year AS passed_year, OD_FEE AS od_fee, is_active
+         FROM od_fee_structure_new WHERE id = ? LIMIT 1 FOR UPDATE`,
+        [id]
+      );
       if (rows.length === 0) {
         const err = new Error('Fee record not found.');
         err.statusCode = 404;
@@ -173,8 +179,8 @@ router.put('/:id', async (req, res, next) => {
       const nextActive = isActive !== undefined ? isActive : old.is_active;
 
       await conn.query(
-        'UPDATE od_fee_structure SET od_fee = ?, is_active = ?, updated_by = ? WHERE id = ?',
-        [nextFee, nextActive, req.admin.id, id]
+        'UPDATE od_fee_structure_new SET OD_FEE = ?, is_active = ? WHERE id = ?',
+        [nextFee, nextActive, id]
       );
 
       let actionType = 'UPDATED';
@@ -182,17 +188,10 @@ router.put('/:id', async (req, res, next) => {
         actionType = nextActive ? 'ACTIVATED' : 'DEACTIVATED';
       }
 
-      await conn.query(
-        `INSERT INTO fee_change_history
-           (fee_structure_id, action_type, old_fee, new_fee, old_is_active, new_is_active, remarks, changed_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, actionType, old.od_fee, nextFee, old.is_active, nextActive, remarks || 'Updated by University Admin', req.admin.id]
-      );
-
       await recordAdminAudit(conn, {
         adminUserId: req.admin.id,
         action: `FEE_${actionType}`,
-        entityType: 'od_fee_structure',
+        entityType: 'od_fee_structure_new',
         entityId: id,
         reason: remarks,
         beforeObj: { od_fee: old.od_fee, is_active: old.is_active },
@@ -200,7 +199,12 @@ router.put('/:id', async (req, res, next) => {
         req
       });
 
-      const [fresh] = await conn.query('SELECT * FROM od_fee_structure WHERE id = ?', [id]);
+      const [fresh] = await conn.query(
+        `SELECT id, slno, Mode_of_study AS mode_of_study, Course_group AS course_group,
+                Passed_year AS passed_year, OD_FEE AS od_fee, is_active, source_tag, updated_at
+         FROM od_fee_structure_new WHERE id = ?`,
+        [id]
+      );
       return fresh[0];
     });
 
@@ -238,9 +242,10 @@ router.get('/history', async (_req, res, next) => {
 router.get('/export', async (_req, res, next) => {
   try {
     const [rows] = await pool.query(
-      `SELECT slno, mode_of_study, course_group, passed_year, od_fee, is_active, source_tag, updated_at
-       FROM od_fee_structure
-       ORDER BY mode_of_study ASC, course_group ASC, passed_year ASC`
+      `SELECT slno, Mode_of_study AS mode_of_study, Course_group AS course_group,
+              Passed_year AS passed_year, OD_FEE AS od_fee, is_active, source_tag, updated_at
+       FROM od_fee_structure_new
+       ORDER BY Mode_of_study ASC, Course_group ASC, Passed_year ASC`
     );
 
     const wb = new ExcelJS.Workbook();

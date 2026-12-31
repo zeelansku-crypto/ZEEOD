@@ -24,6 +24,7 @@ const router = express.Router();
 // GET /api/student/form-options
 router.get('/form-options', requireStudent, async (_req, res, next) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const options = await getModesAndCourses();
     return res.json({ success: true, ...options });
   } catch (err) {
@@ -34,6 +35,7 @@ router.get('/form-options', requireStudent, async (_req, res, next) => {
 // POST /api/student/calculate-fee
 router.post('/calculate-fee', requireStudent, async (req, res, next) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const { modeOfStudy, course, monthPass, yearPass } = req.body;
     const result = await calculateOdFee({ modeOfStudy, course, monthPass, yearPass });
     if (!result.found) {
