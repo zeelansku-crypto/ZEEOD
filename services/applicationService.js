@@ -73,29 +73,40 @@ function validateApplicationPayload(body, policy, isDraft = false) {
   const DOB = cleanStr(body.DOB, 20);
   const FATHER_NAME = cleanStr(body.FATHER_NAME, 150);
   const STUDENT_AADHAR_RAW = cleanStr(body.STUDENT_AADHAR, 20).replace(/\s+/g, '');
+  const APAAR_ID_Number = cleanStr(body.APAAR_ID_Number, 50);
   const CATEGORY = cleanStr(body.CATEGORY, 50);
   const MOBILE = cleanStr(body.MOBILE, 15);
   const MAILID = cleanStr(body.MAILID, 150).toLowerCase();
   const POSTAL_ADDRESS = cleanStr(body.POSTAL_ADDRESS, 1000);
+  const COLLEGE_CODE = cleanStr(body.COLLEGE_CODE, 30);
   const COLLEGE = cleanStr(body.COLLEGE, 200);
   const GROUPNAME = cleanStr(body.GROUPNAME, 150);
   const SECOND_LANGUAGE = cleanStr(body.SECOND_LANGUAGE, 100);
   const MEDIUM = cleanStr(body.MEDIUM, 50);
 
+  const PART1_SUBJECTS = cleanStr(body.PART1_SUBJECTS, 255);
   const PART1_CLASS = cleanStr(body.PART1_CLASS, 50);
   const PART1_MONTH = cleanStr(body.PART1_MONTH, 20);
   const PART1_YEAR = cleanStr(body.PART1_YEAR, 10);
   const PART1_GRADE = cleanStr(body.PART1_GRADE, 30);
 
+  const PART2_SUBJECTS = cleanStr(body.PART2_SUBJECTS, 255);
   const PART2_CLASS = cleanStr(body.PART2_CLASS, 50);
   const PART2_MONTH = cleanStr(body.PART2_MONTH, 20);
   const PART2_YEAR = cleanStr(body.PART2_YEAR, 10);
   const PART2_GRADE = cleanStr(body.PART2_GRADE, 30);
 
+  const PART3_SUBJECTS = cleanStr(body.PART3_SUBJECTS, 255);
   const PART3_CLASS = cleanStr(body.PART3_CLASS, 50);
   const PART3_MONTH = cleanStr(body.PART3_MONTH, 20);
   const PART3_YEAR = cleanStr(body.PART3_YEAR, 10);
   const PART3_GRADE = cleanStr(body.PART3_GRADE, 30);
+
+  const PART4_SUBJECTS = cleanStr(body.PART4_SUBJECTS, 255);
+  const PART4_CLASS = cleanStr(body.PART4_CLASS, 50);
+  const PART4_MONTH = cleanStr(body.PART4_MONTH, 20);
+  const PART4_YEAR = cleanStr(body.PART4_YEAR, 10);
+  const PART4_GRADE = cleanStr(body.PART4_GRADE, 30);
 
   const Remarks = cleanStr(body.Remarks, 500);
 
@@ -146,7 +157,7 @@ function validateApplicationPayload(body, policy, isDraft = false) {
   if (!POSTAL_ADDRESS || POSTAL_ADDRESS.length < 10) {
     errors.push('Complete Postal Address (at least 10 characters) is required.');
   }
-  if (!COLLEGE || COLLEGE.length < 2) errors.push('College Name is required.');
+  // College Studied and APAAR ID Number are optional.
 
   // Conditional academic validation:
   // Part 1 is required for all courses when submitting;
@@ -182,26 +193,36 @@ function validateApplicationPayload(body, policy, isDraft = false) {
       DOB,
       FATHER_NAME,
       STUDENT_AADHAR_RAW,
+      APAAR_ID_Number: APAAR_ID_Number || null,
       CATEGORY,
       MOBILE,
       MAILID,
       POSTAL_ADDRESS,
-      COLLEGE,
+      COLLEGE_CODE: COLLEGE_CODE || null,
+      COLLEGE: COLLEGE || null,
       GROUPNAME: GROUPNAME || null,
       SECOND_LANGUAGE: SECOND_LANGUAGE || null,
       MEDIUM: MEDIUM || null,
+      PART1_SUBJECTS: PART1_SUBJECTS || null,
       PART1_CLASS: PART1_CLASS || null,
       PART1_MONTH: PART1_MONTH || null,
       PART1_YEAR: PART1_YEAR || null,
       PART1_GRADE: PART1_GRADE || null,
+      PART2_SUBJECTS: PART2_SUBJECTS || null,
       PART2_CLASS: PART2_CLASS || null,
       PART2_MONTH: PART2_MONTH || null,
       PART2_YEAR: PART2_YEAR || null,
       PART2_GRADE: PART2_GRADE || null,
+      PART3_SUBJECTS: PART3_SUBJECTS || null,
       PART3_CLASS: PART3_CLASS || null,
       PART3_MONTH: PART3_MONTH || null,
       PART3_YEAR: PART3_YEAR || null,
       PART3_GRADE: PART3_GRADE || null,
+      PART4_SUBJECTS: PART4_SUBJECTS || null,
+      PART4_CLASS: PART4_CLASS || null,
+      PART4_MONTH: PART4_MONTH || null,
+      PART4_YEAR: PART4_YEAR || null,
+      PART4_GRADE: PART4_GRADE || null,
       Remarks: Remarks || null
     }
   };
@@ -298,6 +319,38 @@ async function validateCourseMasterSelection(conn, courseCode, degree, degreeNam
 }
 
 /**
+ * Resolve optional COLLEGE_CODE against college_master for the selected MODE_OF_STUDY.
+ * Returns { valid, COLLEGE_CODE, COLLEGE }.
+ */
+async function resolveCollegeSelection(conn, modeOfStudy, collegeCode, fallbackCollegeName) {
+  const cleanCode = String(collegeCode || '').trim();
+  const cleanMode = String(modeOfStudy || '').trim().toUpperCase();
+  if (!cleanCode) {
+    return { valid: true, COLLEGE_CODE: null, COLLEGE: fallbackCollegeName || null };
+  }
+  const [rows] = await conn.query(
+    `SELECT COLLEGE_CODE, COLLEGE_NAME
+     FROM college_master
+     WHERE is_active = 1
+       AND UPPER(TRIM(MODE_OF_STUDY)) = ?
+       AND TRIM(COLLEGE_CODE) = ?
+     LIMIT 1`,
+    [cleanMode, cleanCode]
+  );
+  if (rows.length === 0) {
+    return {
+      valid: false,
+      message: `Selected College (${cleanCode}) is not valid for Mode of Study ${modeOfStudy}.`
+    };
+  }
+  return {
+    valid: true,
+    COLLEGE_CODE: rows[0].COLLEGE_CODE,
+    COLLEGE: rows[0].COLLEGE_NAME
+  };
+}
+
+/**
  * Strip encrypted Aadhaar ciphertext and present safe masked Aadhaar to clients.
  */
 function sanitizeApplicationForClient(row, includeFullAadhaar = false) {
@@ -364,6 +417,16 @@ async function createStudentApplication(studentUserId, body) {
     data.Degree_name = cmCheck.Degree_name;
     data.group_combination = cmCheck.group_combination;
 
+    // Resolve optional College Studied against college_master
+    const colCheck = await resolveCollegeSelection(conn, feeResult.modeOfStudy, data.COLLEGE_CODE, data.COLLEGE);
+    if (!colCheck.valid) {
+      const err = new Error(colCheck.message);
+      err.statusCode = 400;
+      throw err;
+    }
+    data.COLLEGE_CODE = colCheck.COLLEGE_CODE;
+    data.COLLEGE = colCheck.COLLEGE;
+
     const applicationId = await generateUniqueApplicationId(conn, policy.yearPrefix);
     const { encrypted: encAadhaar, last4 } = encryptAadhaar(data.STUDENT_AADHAR_RAW);
     const initialStatus = isDraft ? 'DRAFT' : 'SUBMITTED';
@@ -373,21 +436,23 @@ async function createStudentApplication(studentUserId, body) {
         student_user_id, application_id, MODE_OF_STUDY, COURSE, Attendanc_Mode,
         Degree, Degree_name, group_combination, student_htno,
         MONTH_PASS, YEAR_PASS, OD_AMOUNT, NAME, GENDER, DOB, FATHER_NAME,
-        STUDENT_AADHAR, aadhaar_last4, CATEGORY, MOBILE, MAILID, POSTAL_ADDRESS,
-        COLLEGE, GROUPNAME, SECOND_LANGUAGE, MEDIUM,
-        PART1_CLASS, PART1_MONTH, PART1_YEAR, PART1_GRADE,
-        PART2_CLASS, PART2_MONTH, PART2_YEAR, PART2_GRADE,
-        PART3_CLASS, PART3_MONTH, PART3_YEAR, PART3_GRADE,
+        STUDENT_AADHAR, APAAR_ID_Number, aadhaar_last4, CATEGORY, MOBILE, MAILID, POSTAL_ADDRESS,
+        COLLEGE_CODE, COLLEGE, GROUPNAME, SECOND_LANGUAGE, MEDIUM,
+        PART1_SUBJECTS, PART1_CLASS, PART1_MONTH, PART1_YEAR, PART1_GRADE,
+        PART2_SUBJECTS, PART2_CLASS, PART2_MONTH, PART2_YEAR, PART2_GRADE,
+        PART3_SUBJECTS, PART3_CLASS, PART3_MONTH, PART3_YEAR, PART3_GRADE,
+        PART4_SUBJECTS, PART4_CLASS, PART4_MONTH, PART4_YEAR, PART4_GRADE,
         payment_status, Remarks, application_status, payment_locked, fee_snapshot_at, submitted_at
       ) VALUES (
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
         'PENDING', ?, ?, 0, NOW(), ?
       )`,
       [
@@ -408,27 +473,37 @@ async function createStudentApplication(studentUserId, body) {
         data.DOB,
         data.FATHER_NAME,
         encAadhaar,
+        data.APAAR_ID_Number,
         last4,
         data.CATEGORY,
         data.MOBILE,
         data.MAILID,
         data.POSTAL_ADDRESS,
+        data.COLLEGE_CODE,
         data.COLLEGE,
         data.GROUPNAME,
         data.SECOND_LANGUAGE,
         data.MEDIUM,
+        data.PART1_SUBJECTS,
         data.PART1_CLASS,
         data.PART1_MONTH,
         data.PART1_YEAR,
         data.PART1_GRADE,
+        data.PART2_SUBJECTS,
         data.PART2_CLASS,
         data.PART2_MONTH,
         data.PART2_YEAR,
         data.PART2_GRADE,
+        data.PART3_SUBJECTS,
         data.PART3_CLASS,
         data.PART3_MONTH,
         data.PART3_YEAR,
         data.PART3_GRADE,
+        data.PART4_SUBJECTS,
+        data.PART4_CLASS,
+        data.PART4_MONTH,
+        data.PART4_YEAR,
+        data.PART4_GRADE,
         data.Remarks,
         initialStatus,
         isDraft ? null : new Date()
@@ -517,6 +592,16 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
     data.Degree_name = cmCheck.Degree_name;
     data.group_combination = cmCheck.group_combination;
 
+    // Resolve optional College Studied against college_master
+    const colCheck = await resolveCollegeSelection(conn, feeResult.modeOfStudy, data.COLLEGE_CODE, data.COLLEGE);
+    if (!colCheck.valid) {
+      const err = new Error(colCheck.message);
+      err.statusCode = 400;
+      throw err;
+    }
+    data.COLLEGE_CODE = colCheck.COLLEGE_CODE;
+    data.COLLEGE = colCheck.COLLEGE;
+
     // Preserve existing encrypted Aadhaar if student did not re-enter a new 12-digit value
     let encAadhaar = existing.STUDENT_AADHAR;
     let last4 = existing.aadhaar_last4;
@@ -535,11 +620,12 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
         student_htno = ?, MONTH_PASS = ?, YEAR_PASS = ?,
         OD_AMOUNT = ?, fee_snapshot_at = NOW(),
         NAME = ?, GENDER = ?, DOB = ?, FATHER_NAME = ?,
-        STUDENT_AADHAR = ?, aadhaar_last4 = ?, CATEGORY = ?, MOBILE = ?, MAILID = ?,
-        POSTAL_ADDRESS = ?, COLLEGE = ?, GROUPNAME = ?, SECOND_LANGUAGE = ?, MEDIUM = ?,
-        PART1_CLASS = ?, PART1_MONTH = ?, PART1_YEAR = ?, PART1_GRADE = ?,
-        PART2_CLASS = ?, PART2_MONTH = ?, PART2_YEAR = ?, PART2_GRADE = ?,
-        PART3_CLASS = ?, PART3_MONTH = ?, PART3_YEAR = ?, PART3_GRADE = ?,
+        STUDENT_AADHAR = ?, APAAR_ID_Number = ?, aadhaar_last4 = ?, CATEGORY = ?, MOBILE = ?, MAILID = ?,
+        POSTAL_ADDRESS = ?, COLLEGE_CODE = ?, COLLEGE = ?, GROUPNAME = ?, SECOND_LANGUAGE = ?, MEDIUM = ?,
+        PART1_SUBJECTS = ?, PART1_CLASS = ?, PART1_MONTH = ?, PART1_YEAR = ?, PART1_GRADE = ?,
+        PART2_SUBJECTS = ?, PART2_CLASS = ?, PART2_MONTH = ?, PART2_YEAR = ?, PART2_GRADE = ?,
+        PART3_SUBJECTS = ?, PART3_CLASS = ?, PART3_MONTH = ?, PART3_YEAR = ?, PART3_GRADE = ?,
+        PART4_SUBJECTS = ?, PART4_CLASS = ?, PART4_MONTH = ?, PART4_YEAR = ?, PART4_GRADE = ?,
         Remarks = ?, application_status = ?,
         submitted_at = COALESCE(submitted_at, ?)
        WHERE id = ?`,
@@ -559,27 +645,37 @@ async function updateStudentApplication(studentUserId, applicationId, body) {
         data.DOB,
         data.FATHER_NAME,
         encAadhaar,
+        data.APAAR_ID_Number,
         last4,
         data.CATEGORY,
         data.MOBILE,
         data.MAILID,
         data.POSTAL_ADDRESS,
+        data.COLLEGE_CODE,
         data.COLLEGE,
         data.GROUPNAME,
         data.SECOND_LANGUAGE,
         data.MEDIUM,
+        data.PART1_SUBJECTS,
         data.PART1_CLASS,
         data.PART1_MONTH,
         data.PART1_YEAR,
         data.PART1_GRADE,
+        data.PART2_SUBJECTS,
         data.PART2_CLASS,
         data.PART2_MONTH,
         data.PART2_YEAR,
         data.PART2_GRADE,
+        data.PART3_SUBJECTS,
         data.PART3_CLASS,
         data.PART3_MONTH,
         data.PART3_YEAR,
         data.PART3_GRADE,
+        data.PART4_SUBJECTS,
+        data.PART4_CLASS,
+        data.PART4_MONTH,
+        data.PART4_YEAR,
+        data.PART4_GRADE,
         data.Remarks,
         newStatus,
         isDraft ? null : new Date(),

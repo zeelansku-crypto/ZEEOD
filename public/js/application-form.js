@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const degreeSel = document.getElementById('Degree');
   const degreeNameSel = document.getElementById('Degree_name');
   const groupCombSel = document.getElementById('group_combination');
+  const collegeSel = document.getElementById('COLLEGE_CODE');
   const monthSel = document.getElementById('MONTH_PASS');
   const yearSel = document.getElementById('YEAR_PASS');
   const feeBox = document.getElementById('feeResultBox');
@@ -66,6 +67,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       yearSel.innerHTML = '<option value="">-- Select Year --</option>' + years.join('');
 
+      // Populate Part-wise Passing Details dropdowns dynamically from passing_detail_options
+      populatePassingDetailDropdowns(optionsRes.passingOptions || {});
+
       // Apply University Policy flags
       if (optionsRes.requireAadhaar) {
         document.getElementById('aadhaarReqMark').classList.remove('d-none');
@@ -90,6 +94,66 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         showAlert('formAlert', err.message, 'danger');
       }
+    }
+  }
+
+  function populatePassingDetailDropdowns(passOpts) {
+    const fill = (selector, values, placeholder) => {
+      const html =
+        `<option value="">${escapeHtml(placeholder)}</option>` +
+        (values || []).map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      document.querySelectorAll(selector).forEach((sel) => {
+        sel.innerHTML = html;
+      });
+    };
+    fill('.passing-class-select', passOpts.classes || [], '-- Select Class --');
+    fill('.passing-month-select', passOpts.months || [], '-- Select Month --');
+    fill('.passing-year-select', passOpts.years || [], '-- Select Year --');
+    fill('.passing-grade-select', passOpts.grades || [], '-- Select Grade --');
+  }
+
+  function setSelectValuePreservingLegacy(sel, val) {
+    if (!sel || val === null || val === undefined || val === '') return;
+    const strVal = String(val).trim();
+    if (!strVal) return;
+    const exists = Array.from(sel.options).some((o) => o.value === strVal);
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = strVal;
+      opt.textContent = strVal;
+      sel.appendChild(opt);
+    }
+    sel.value = strVal;
+  }
+
+  function populateCollegesForMode(modeName, preferredCode = '', fallbackName = '') {
+    if (!collegeSel) return;
+    const normalizedMode = String(modeName || '').trim().toUpperCase();
+    const allColleges = (state.formOptions && state.formOptions.colleges) || [];
+    const filtered = normalizedMode
+      ? allColleges.filter((c) => String(c.MODE_OF_STUDY || '').trim().toUpperCase() === normalizedMode)
+      : [];
+
+    const prevSelected = preferredCode !== null && preferredCode !== undefined ? String(preferredCode).trim() : collegeSel.value;
+
+    collegeSel.innerHTML =
+      '<option value="">-- Select College --</option>' +
+      filtered
+        .map(
+          (c) =>
+            `<option value="${escapeHtml(c.COLLEGE_CODE)}">${escapeHtml(c.COLLEGE_CODE)} - ${escapeHtml(c.COLLEGE_NAME)}</option>`
+        )
+        .join('');
+
+    if (prevSelected && filtered.some((c) => String(c.COLLEGE_CODE) === prevSelected)) {
+      collegeSel.value = prevSelected;
+    } else if (fallbackName) {
+      const matchByName = filtered.find(
+        (c) => String(c.COLLEGE_NAME || '').trim().toLowerCase() === String(fallbackName).trim().toLowerCase()
+      );
+      collegeSel.value = matchByName ? matchByName.COLLEGE_CODE : '';
+    } else {
+      collegeSel.value = '';
     }
   }
 
@@ -345,6 +409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   modeSel.addEventListener('change', () => {
     populateCoursesForMode(modeSel.value);
+    populateCollegesForMode(modeSel.value, collegeSel ? collegeSel.value : '');
     syncAttendanceMode('');
     populateDegreeOptions('');
     triggerFeeCalculation();
@@ -387,6 +452,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     modeSel.value = a.MODE_OF_STUDY;
     populateCoursesForMode(a.MODE_OF_STUDY);
+    populateCollegesForMode(a.MODE_OF_STUDY, a.COLLEGE_CODE || '', a.COLLEGE || '');
     courseSel.value = a.COURSE;
     syncAttendanceMode(a.Attendanc_Mode || '');
     populateDegreeOptions(a.COURSE, a.Degree || '', a.Degree_name || '', a.group_combination || '');
@@ -396,17 +462,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     await triggerFeeCalculation();
 
     const fieldNames = [
-      'student_htno', 'NAME', 'GENDER', 'DOB', 'FATHER_NAME', 'CATEGORY',
-      'MOBILE', 'MAILID', 'POSTAL_ADDRESS', 'COLLEGE',
+      'student_htno', 'NAME', 'GENDER', 'DOB', 'FATHER_NAME', 'APAAR_ID_Number', 'CATEGORY',
+      'MOBILE', 'MAILID', 'POSTAL_ADDRESS',
       'SECOND_LANGUAGE', 'MEDIUM',
-      'PART1_CLASS', 'PART1_MONTH', 'PART1_YEAR', 'PART1_GRADE',
-      'PART2_CLASS', 'PART2_MONTH', 'PART2_YEAR', 'PART2_GRADE',
-      'PART3_CLASS', 'PART3_MONTH', 'PART3_YEAR', 'PART3_GRADE'
+      'PART1_SUBJECTS', 'PART1_CLASS', 'PART1_MONTH', 'PART1_YEAR', 'PART1_GRADE',
+      'PART2_SUBJECTS', 'PART2_CLASS', 'PART2_MONTH', 'PART2_YEAR', 'PART2_GRADE',
+      'PART3_SUBJECTS', 'PART3_CLASS', 'PART3_MONTH', 'PART3_YEAR', 'PART3_GRADE',
+      'PART4_SUBJECTS', 'PART4_CLASS', 'PART4_MONTH', 'PART4_YEAR', 'PART4_GRADE'
     ];
     for (const f of fieldNames) {
       const el = document.getElementById(f);
       if (el && a[f] !== null && a[f] !== undefined) {
-        el.value = f === 'DOB' ? String(a[f]).slice(0, 10) : a[f];
+        const val = f === 'DOB' ? String(a[f]).slice(0, 10) : a[f];
+        if (el.tagName === 'SELECT') {
+          setSelectValuePreservingLegacy(el, val);
+        } else {
+          el.value = val;
+        }
       }
     }
 
@@ -421,20 +493,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('displayAppStatus').innerHTML = renderStatusBadge(app.application_status);
   }
 
-  // Photo live preview & client-side size validation
+  // Photo live preview & client-side format + 50 KB size validation
   document.getElementById('photoInput').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      showAlert('formAlert', 'Only JPG, JPEG, or PNG images are allowed for student photograph.', 'danger');
+    const validMime = ['image/jpeg', 'image/png'].includes(file.type);
+    const validExt = /\.(jpe?g|png)$/i.test(file.name || '');
+    if (!validMime || !validExt) {
+      state.pendingPhotoFile = null;
+      showAlert('formAlert', 'Only JPG and PNG image files are allowed for Student Passport Photograph.', 'danger');
       e.target.value = '';
       return;
     }
-    if (file.size > 500 * 1024) {
-      showAlert('formAlert', 'Photograph size must not exceed 500 KB.', 'danger');
+    if (file.size > 50 * 1024) {
+      state.pendingPhotoFile = null;
+      showAlert('formAlert', `Student Passport Photograph must not exceed 50 KB (selected file is ${(file.size / 1024).toFixed(1)} KB).`, 'danger');
       e.target.value = '';
       return;
     }
+    showAlert('formAlert', '');
     state.pendingPhotoFile = file;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -582,15 +659,16 @@ document.addEventListener('DOMContentLoaded', async () => {
           <tbody>
             <tr><th class="table-light" style="width:22%">Hall Ticket No.</th><td>${escapeHtml(a.student_htno)}</td><th class="table-light" style="width:22%">Student Name</th><td>${escapeHtml(a.NAME)}</td></tr>
             <tr><th class="table-light">Father's Name</th><td>${escapeHtml(a.FATHER_NAME)}</td><th class="table-light">Gender / DOB</th><td>${escapeHtml(a.GENDER)} / ${escapeHtml(String(a.DOB || '').slice(0, 10))}</td></tr>
-            <tr><th class="table-light">Category</th><td>${escapeHtml(a.CATEGORY)}</td><th class="table-light">Aadhaar</th><td>${escapeHtml(a.aadhaar_masked || 'Not Provided')}</td></tr>
+            <tr><th class="table-light">Category</th><td>${escapeHtml(a.CATEGORY)}</td><th class="table-light">Aadhaar / APAAR ID</th><td>${escapeHtml(a.aadhaar_masked || 'Not Provided')} / ${escapeHtml(a.APAAR_ID_Number || 'Not Provided')}</td></tr>
             <tr><th class="table-light">Mobile</th><td>${escapeHtml(a.MOBILE)}</td><th class="table-light">Email</th><td>${escapeHtml(a.MAILID)}</td></tr>
-            <tr><th class="table-light">College</th><td colspan="3">${escapeHtml(a.COLLEGE)}</td></tr>
+            <tr><th class="table-light">College</th><td colspan="3">${escapeHtml(a.COLLEGE ? (a.COLLEGE_CODE ? `${a.COLLEGE_CODE} - ${a.COLLEGE}` : a.COLLEGE) : '-')}</td></tr>
             <tr><th class="table-light">Postal Address</th><td colspan="3">${escapeHtml(a.POSTAL_ADDRESS)}</td></tr>
             <tr><th class="table-light">Degree</th><td>${escapeHtml(a.Degree || '-')}</td><th class="table-light">Degree_Name</th><td>${escapeHtml(a.Degree_name || '-')}</td></tr>
             <tr><th class="table-light">Group_Combination</th><td>${escapeHtml(a.group_combination || '-')}</td><th class="table-light">Second Language / Medium</th><td>${escapeHtml(a.SECOND_LANGUAGE || '-')} / ${escapeHtml(a.MEDIUM || '-')}</td></tr>
-            <tr><th class="table-light">Part I</th><td colspan="3">${escapeHtml(a.PART1_CLASS || '-')} | ${escapeHtml(a.PART1_MONTH || '-')} ${escapeHtml(a.PART1_YEAR || '-')} | Grade: ${escapeHtml(a.PART1_GRADE || '-')}</td></tr>
-            <tr><th class="table-light">Part II</th><td colspan="3">${escapeHtml(a.PART2_CLASS || '-')} | ${escapeHtml(a.PART2_MONTH || '-')} ${escapeHtml(a.PART2_YEAR || '-')} | Grade: ${escapeHtml(a.PART2_GRADE || '-')}</td></tr>
-            <tr><th class="table-light">Part III</th><td colspan="3">${escapeHtml(a.PART3_CLASS || '-')} | ${escapeHtml(a.PART3_MONTH || '-')} ${escapeHtml(a.PART3_YEAR || '-')} | Grade: ${escapeHtml(a.PART3_GRADE || '-')}</td></tr>
+            <tr><th class="table-light">Part I</th><td colspan="3">Subjects: ${escapeHtml(a.PART1_SUBJECTS || '-')} | ${escapeHtml(a.PART1_CLASS || '-')} | ${escapeHtml(a.PART1_MONTH || '-')} ${escapeHtml(a.PART1_YEAR || '-')} | Grade: ${escapeHtml(a.PART1_GRADE || '-')}</td></tr>
+            <tr><th class="table-light">Part II</th><td colspan="3">Subjects: ${escapeHtml(a.PART2_SUBJECTS || '-')} | ${escapeHtml(a.PART2_CLASS || '-')} | ${escapeHtml(a.PART2_MONTH || '-')} ${escapeHtml(a.PART2_YEAR || '-')} | Grade: ${escapeHtml(a.PART2_GRADE || '-')}</td></tr>
+            <tr><th class="table-light">Part III</th><td colspan="3">Subjects: ${escapeHtml(a.PART3_SUBJECTS || '-')} | ${escapeHtml(a.PART3_CLASS || '-')} | ${escapeHtml(a.PART3_MONTH || '-')} ${escapeHtml(a.PART3_YEAR || '-')} | Grade: ${escapeHtml(a.PART3_GRADE || '-')}</td></tr>
+            <tr><th class="table-light">Part IV</th><td colspan="3">Subjects: ${escapeHtml(a.PART4_SUBJECTS || '-')} | ${escapeHtml(a.PART4_CLASS || '-')} | ${escapeHtml(a.PART4_MONTH || '-')} ${escapeHtml(a.PART4_YEAR || '-')} | Grade: ${escapeHtml(a.PART4_GRADE || '-')}</td></tr>
           </tbody>
         </table>
       </div>

@@ -66,6 +66,38 @@ async function getModesAndCourses() {
     }
   }
 
+  // Fetch college_master (Regular & Distance) and passing_detail_options
+  let colleges = [];
+  let passingOptions = { classes: [], months: [], years: [], grades: [] };
+  try {
+    const [colRows] = await pool.query(
+      `SELECT SLNO, MODE_OF_STUDY, COLLEGE_CODE, COLLEGE_NAME
+       FROM college_master
+       WHERE is_active = 1
+       ORDER BY MODE_OF_STUDY ASC, SLNO ASC, id ASC`
+    );
+    colleges = colRows;
+  } catch (_err) {
+    colleges = [];
+  }
+
+  try {
+    const [passRows] = await pool.query(
+      `SELECT option_type, option_value
+       FROM passing_detail_options
+       WHERE is_active = 1
+       ORDER BY option_type ASC, sort_order ASC, id ASC`
+    );
+    for (const row of passRows) {
+      if (row.option_type === 'CLASS') passingOptions.classes.push(row.option_value);
+      else if (row.option_type === 'PASS_MONTH') passingOptions.months.push(row.option_value);
+      else if (row.option_type === 'PASS_YEAR') passingOptions.years.push(row.option_value);
+      else if (row.option_type === 'GRADE') passingOptions.grades.push(row.option_value);
+    }
+  } catch (_err) {
+    passingOptions = { classes: [], months: [], years: [], grades: [] };
+  }
+
   // Also fetch configurable year bounds from university_settings
   const [settingsRows] = await pool.query(
     `SELECT setting_key, setting_value FROM university_settings
@@ -81,6 +113,8 @@ async function getModesAndCourses() {
     courses,
     regularCourses: distinctMasterCourses,
     courseMaster,
+    colleges,
+    passingOptions,
     months: VALID_MONTHS,
     yearMin: Number(settings.allowed_passing_year_min || 1980),
     yearMax: Number(settings.allowed_passing_year_max || 2026),

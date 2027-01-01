@@ -17,7 +17,7 @@ const {
   updateStudentApplication,
   sanitizeApplicationForClient
 } = require('../services/applicationService');
-const { memoryImageUpload, saveValidatedImage } = require('../config/upload');
+const { memoryPhotoUpload, memoryImageUpload, saveValidatedImage } = require('../config/upload');
 
 const router = express.Router();
 
@@ -162,7 +162,8 @@ router.put('/applications/:applicationId', requireStudent, async (req, res, next
 async function handleDocumentUpload(req, res, next, docType) {
   try {
     if (!req.file) {
-      return res.status(400).json({ success: false, message: `Please select a ${docType.toLowerCase()} image file (JPG/PNG, max 500 KB).` });
+      const limitLabel = docType === 'PHOTO' ? 'max 50 KB' : 'max 500 KB';
+      return res.status(400).json({ success: false, message: `Please select a ${docType.toLowerCase()} image file (JPG/PNG, ${limitLabel}).` });
     }
 
     const applicationId = req.params.applicationId;
@@ -227,11 +228,27 @@ async function handleDocumentUpload(req, res, next, docType) {
   }
 }
 
-// POST /api/student/applications/:applicationId/photo
+// POST /api/student/applications/:applicationId/photo (JPG/PNG, max 50 KB)
 router.post(
   '/applications/:applicationId/photo',
   requireStudent,
-  memoryImageUpload.single('photo'),
+  (req, res, next) => {
+    memoryPhotoUpload.single('photo')(req, res, (err) => {
+      if (err) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({
+            success: false,
+            message: 'Student Passport Photograph must not exceed 50 KB.'
+          });
+        }
+        return res.status(err.statusCode || 400).json({
+          success: false,
+          message: err.message || 'Invalid photograph file. Only JPG and PNG files up to 50 KB are allowed.'
+        });
+      }
+      return next();
+    });
+  },
   (req, res, next) => handleDocumentUpload(req, res, next, 'PHOTO')
 );
 

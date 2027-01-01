@@ -148,18 +148,24 @@
                 </label>
                 <input type="text" class="form-control" id="STUDENT_AADHAR" name="STUDENT_AADHAR" maxlength="12" placeholder="12-digit Aadhaar (optional)" />
               </div>
+              <div class="col-md-3">
+                <label for="APAAR_ID_Number" class="form-label fw-semibold">APAAR ID Number</label>
+                <input type="text" class="form-control" id="APAAR_ID_Number" name="APAAR_ID_Number" maxlength="50" placeholder="APAAR ID Number (optional)" />
+              </div>
 
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <label for="MOBILE" class="form-label fw-semibold">Mobile Number *</label>
                 <input type="tel" class="form-control" id="MOBILE" name="MOBILE" maxlength="10" pattern="[6-9][0-9]{9}" required />
               </div>
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <label for="MAILID" class="form-label fw-semibold">Email Address *</label>
                 <input type="email" class="form-control" id="MAILID" name="MAILID" required maxlength="150" />
               </div>
-              <div class="col-md-4">
-                <label for="COLLEGE" class="form-label fw-semibold">College Studied *</label>
-                <input type="text" class="form-control" id="COLLEGE" name="COLLEGE" required maxlength="200" />
+              <div class="col-md-6">
+                <label for="COLLEGE_CODE" class="form-label fw-semibold">College Studied</label>
+                <select class="form-select" id="COLLEGE_CODE" name="COLLEGE_CODE">
+                  <option value="">-- Select College --</option>
+                </select>
               </div>
 
               <div class="col-12">
@@ -218,53 +224,65 @@
               <table class="table table-bordered align-middle">
                 <thead class="table-light">
                   <tr>
-                    <th style="width: 14%">Part</th>
-                    <th>Class / Division</th>
-                    <th>Month of Passing</th>
-                    <th>Year of Passing</th>
-                    <th>Grade / Percentage</th>
+                    <th style="width: 7%">PART</th>
+                    <th style="width: 27%">SUBJECTS</th>
+                    <th style="width: 20%">CLASS/DIVISION</th>
+                    <th style="width: 16%">PASS MONTH</th>
+                    <th style="width: 14%">PASS YEAR</th>
+                    <th style="width: 16%">GRADE/PERCENTAGE</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td class="fw-bold">Part I *</td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART1_CLASS" name="PART1_CLASS" placeholder="e.g. First Class" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART1_MONTH" name="PART1_MONTH" placeholder="e.g. April" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART1_YEAR" name="PART1_YEAR" placeholder="e.g. 2022" maxlength="10" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART1_GRADE" name="PART1_GRADE" placeholder="e.g. A / 75%" maxlength="30" /></td>
+                    <td class="fw-bold">I <span class="text-danger">*</span></td>
+                    <td><input type="text" class="form-control form-control-sm" id="PART1_SUBJECTS" name="PART1_SUBJECTS" maxlength="255" placeholder="Enter Subjects" /></td>
+                    <td><select class="form-select form-select-sm passing-class-select" id="PART1_CLASS" name="PART1_CLASS"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-month-select" id="PART1_MONTH" name="PART1_MONTH"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-year-select" id="PART1_YEAR" name="PART1_YEAR"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-grade-select" id="PART1_GRADE" name="PART1_GRADE"><option value="">-- Select --</option></select></td>
                   </tr>
                   <tr>
-                    <td class="fw-bold">Part II <span class="ug-req text-danger d-none">*</span></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART2_CLASS" name="PART2_CLASS" placeholder="Class" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART2_MONTH" name="PART2_MONTH" placeholder="Month" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART2_YEAR" name="PART2_YEAR" placeholder="Year" maxlength="10" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART2_GRADE" name="PART2_GRADE" placeholder="Grade" maxlength="30" /></td>
+                    <td class="fw-bold">II <span class="ug-req text-danger d-none">*</span></td>
+                    <td><input type="text" class="form-control form-control-sm" id="PART2_SUBJECTS" name="PART2_SUBJECTS" maxlength="255" placeholder="Enter Subjects" /></td>
+                    <td><select class="form-select form-select-sm passing-class-select" id="PART2_CLASS" name="PART2_CLASS"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-month-select" id="PART2_MONTH" name="PART2_MONTH"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-year-select" id="PART2_YEAR" name="PART2_YEAR"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-grade-select" id="PART2_GRADE" name="PART2_GRADE"><option value="">-- Select --</option></select></td>
                   </tr>
                   <tr>
-                    <td class="fw-bold">Part III <span class="ug-req text-danger d-none">*</span></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART3_CLASS" name="PART3_CLASS" placeholder="Class" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART3_MONTH" name="PART3_MONTH" placeholder="Month" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART3_YEAR" name="PART3_YEAR" placeholder="Year" maxlength="10" /></td>
-                    <td><input type="text" class="form-control form-control-sm" id="PART3_GRADE" name="PART3_GRADE" placeholder="Grade" maxlength="30" /></td>
+                    <td class="fw-bold">III <span class="ug-req text-danger d-none">*</span></td>
+                    <td><input type="text" class="form-control form-control-sm" id="PART3_SUBJECTS" name="PART3_SUBJECTS" maxlength="255" placeholder="Enter Subjects" /></td>
+                    <td><select class="form-select form-select-sm passing-class-select" id="PART3_CLASS" name="PART3_CLASS"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-month-select" id="PART3_MONTH" name="PART3_MONTH"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-year-select" id="PART3_YEAR" name="PART3_YEAR"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-grade-select" id="PART3_GRADE" name="PART3_GRADE"><option value="">-- Select --</option></select></td>
+                  </tr>
+                  <tr>
+                    <td class="fw-bold">IV</td>
+                    <td><input type="text" class="form-control form-control-sm" id="PART4_SUBJECTS" name="PART4_SUBJECTS" maxlength="255" placeholder="Enter Subjects" /></td>
+                    <td><select class="form-select form-select-sm passing-class-select" id="PART4_CLASS" name="PART4_CLASS"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-month-select" id="PART4_MONTH" name="PART4_MONTH"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-year-select" id="PART4_YEAR" name="PART4_YEAR"><option value="">-- Select --</option></select></td>
+                    <td><select class="form-select form-select-sm passing-grade-select" id="PART4_GRADE" name="PART4_GRADE"><option value="">-- Select --</option></select></td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <div class="form-text mb-3">
-              Part I is required for all courses. Part II &amp; Part III are required for UG courses and optional for PG/B.Tech/B.Ed/M.Phil/Ph.D as applicable.
+              Part I is required for all courses. Part II &amp; Part III are required for UG courses and optional for PG/B.Tech/B.Ed/M.Phil/Ph.D. Part IV is optional as applicable.
             </div>
 
             <!-- PHOTOGRAPH & OPTIONAL SIGNATURE -->
             <div class="row g-4 mt-2 align-items-center">
               <div class="col-md-6">
-                <label for="photoInput" class="form-label fw-semibold">Student Passport Photograph (JPG/PNG, max 500 KB) *</label>
+                <label for="photoInput" class="form-label fw-semibold">Student Passport Photograph (JPG/PNG, max 50 KB) *</label>
                 <div class="d-flex align-items-center gap-3 flex-wrap">
                   <div class="photo-preview-box" id="photoPreviewBox">
                     <span class="text-muted small text-center px-2">Photo Preview</span>
                   </div>
                   <div class="flex-grow-1">
-                    <input type="file" class="form-control mb-2" id="photoInput" accept="image/jpeg,image/png" />
-                    <div class="small text-muted">Recent color passport-size photograph. You can replace it anytime before payment.</div>
+                    <input type="file" class="form-control mb-2" id="photoInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                    <div class="small text-muted">Upload Photo (Max 50 KB). Allowed formats: JPG and PNG only.</div>
                   </div>
                 </div>
               </div>
@@ -345,6 +363,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/js/api.js"></script>
-  <script src="/js/application-form.js?v=8"></script>
+  <script src="/js/application-form.js?v=9"></script>
 </body>
 </html>

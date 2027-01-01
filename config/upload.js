@@ -17,6 +17,7 @@ for (const dir of [PHOTO_DIR, SIGNATURE_DIR, TEMP_DIR]) {
 }
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png']);
+const PHOTO_MAX_BYTES = 50 * 1024; // 50 KB max for passport photograph
 
 /**
  * Inspect actual file magic bytes to prevent spoofed Content-Type uploads.
@@ -44,6 +45,21 @@ function detectImageMagic(buf) {
   }
   return null;
 }
+
+const memoryPhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: PHOTO_MAX_BYTES // 50 KB max for passport photo
+  },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_IMAGE_MIMES.has(file.mimetype.toLowerCase())) {
+      const err = new Error('Only JPG and PNG image files are allowed for Student Passport Photograph.');
+      err.statusCode = 400;
+      return cb(err);
+    }
+    return cb(null, true);
+  }
+});
 
 const memoryImageUpload = multer({
   storage: multer.memoryStorage(),
@@ -86,9 +102,14 @@ const excelImportUpload = multer({
  * Validate magic bytes and persist uploaded image safely to uploads/photos or uploads/signatures.
  */
 function saveValidatedImage(file, docType = 'PHOTO', applicationId = 'APP') {
+  if (docType === 'PHOTO' && file.buffer && file.buffer.length > PHOTO_MAX_BYTES) {
+    const err = new Error('Student Passport Photograph must not exceed 50 KB.');
+    err.statusCode = 400;
+    throw err;
+  }
   const realMime = detectImageMagic(file.buffer);
   if (!realMime) {
-    const err = new Error('Invalid image file. The file content must be a valid JPG or PNG image.');
+    const err = new Error('Invalid image file. Only JPG and PNG image files are allowed.');
     err.statusCode = 400;
     throw err;
   }
@@ -115,6 +136,8 @@ module.exports = {
   PHOTO_DIR,
   SIGNATURE_DIR,
   TEMP_DIR,
+  PHOTO_MAX_BYTES,
+  memoryPhotoUpload,
   memoryImageUpload,
   excelImportUpload,
   detectImageMagic,
